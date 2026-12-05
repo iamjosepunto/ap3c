@@ -49,5 +49,12 @@
     "volver": "Back",
     "love-and-friends": "Love & Friends",
     "languages": "Languages"
+  },
+  "guia": {
+    "menu": "Guide menu",
+    "pdf": "APP PLACE GUIDE",
+    "portada": "COVER",
+    "telegram": "CONTACT US VIA TELEGRAM",
+    "cargando": "Loading guide"
   }
 }

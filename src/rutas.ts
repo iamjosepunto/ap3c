@@ -49,3 +49,21 @@ export function leerRuta(camino: string): Destino | null {
   const sub = SLUGS_APPS[idioma].indexOf(slugApp)
   return sub === -1 ? null : { idioma, indice, sub }
 }
+
+// 19-11-2026 WEB = GUIA: la web es la guia de App Place. Cada pagina de la guia tiene su direccion
+// /idioma/<slug> (public/guia-web/<idioma>.json, «rutas»); /idioma sola es la portada. Las direcciones de
+// los videos de antes (/es/requisitos...) siguen valiendo: abren su video-tutorial
+export type RutaGuia = { idioma: SupportedLanguage; slug: string }
+
+export function leerRutaGuia(camino: string): RutaGuia | null {
+  const partes = camino.split('/').filter(Boolean)
+  if (partes.length < 1 || partes.length > 2) return null
+  const [idioma, slug] = partes
+  if (!esIdiomaValido(idioma)) return null
+  return { idioma, slug: slug ?? '' }
+}
+
+export function rutaGuia(idioma: string, slug: string) {
+  const lang = esIdiomaValido(idioma) ? idioma : 'en'
+  return slug === '' ? `/${lang}` : `/${lang}/${slug}`
+}

@@ -1,11 +1,17 @@
 ﻿// UBICACION: src/App.tsx
-import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+// 19-11-2026 WEB = GUIA: la web es un reflejo exacto de la guia de App Place (menu lateral por niveles y
+// contenido de cada pagina, en español e ingles), con el aspecto de siempre. Menu extra: GUIA APP PLACE (abre
+// el PDF de la guia en el idioma activo). Los video-tutoriales se ven aqui mismo, como antes, desde sus botones
+// de la guia (8.2 y 8.3) o desde sus direcciones de siempre (/es/requisitos...)
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import type { SupportedLanguage } from './i18n'
 import i18next from './i18n'
-import { APPS, SLUGS_APPS, esIdiomaValido, leerRuta, rutaDe } from './rutas'
+import { APPS, SLUGS_APPS, esIdiomaValido, leerRuta, leerRutaGuia, rutaDe, rutaGuia } from './rutas'
+import GuiaPagina from './guia/GuiaPagina'
+import type { Destino as DestinoGuia, Guia, Pagina } from './guia/tipos'
 
 const VELOCIDADES = [1, 1.5, 2, 3, 4]
 
@@ -106,6 +112,12 @@ function videoDe(idioma: string, indice: number, sub: number | null) {
   return grabado[esIdiomaValido(idioma) ? idioma : 'en']
 }
 
+// El PDF de la guia de cada idioma (public/guia)
+const PDF_GUIA: Record<SupportedLanguage, string> = {
+  es: '/guia/Guia_de_App_Place_ES.pdf',
+  en: '/guia/App_Place_Guide_EN.pdf'
+}
+
 function reloj(segundos: number) {
   const m = Math.floor(segundos / 60)
   const s = Math.floor(segundos % 60)
@@ -118,17 +130,21 @@ const OG_LOCALES: Record<string, string> = {
 }
 
 // La direccion manda sobre el idioma guardado: entrar en /es/... deja la web
-// en espanol. Se resuelve antes del primer render para que no haya parpadeo
+// en espanol. Se resuelve antes del primer render para que no haya parpadeo.
+// Primero las direcciones de los videos de siempre; si no, una pagina de la guia
 const RUTA_INICIAL = leerRuta(window.location.pathname)
+const RUTA_GUIA_INICIAL = RUTA_INICIAL ? null : leerRutaGuia(window.location.pathname)
 if (RUTA_INICIAL) void i18next.changeLanguage(RUTA_INICIAL.idioma)
+else if (RUTA_GUIA_INICIAL) void i18next.changeLanguage(RUTA_GUIA_INICIAL.idioma)
 
 // La presentacion solo tiene sentido al entrar por la raiz: si la direccion ya
-// apunta a un tutorial, quien llega viene a verlo y estorbaria. Y una sola vez
+// apunta a una pagina, quien llega viene a verla y estorbaria. Y una sola vez
 // por sesion del navegador, no en cada recarga
 const CLAVE_INTRO = 'ap3c.intro'
+const EN_RAIZ = window.location.pathname.split('/').filter(Boolean).length === 0
 
 function tocaPresentacion() {
-  if (RUTA_INICIAL !== null) return false
+  if (!EN_RAIZ) return false
   try {
     return window.sessionStorage.getItem(CLAVE_INTRO) === null
   } catch {
@@ -137,18 +153,13 @@ function tocaPresentacion() {
   }
 }
 
-// APPS nunca se queda vacio: si no viene app en la direccion, se abre la primera
-const SUB_INICIAL =
-  RUTA_INICIAL === null ? null : RUTA_INICIAL.indice === APPS ? (RUTA_INICIAL.sub ?? 0) : null
-
-// Los dos menus comparten aspecto: se saca aqui para no repetir las clases
+// Los botones del menu comparten aspecto: se saca aqui para no repetir las clases.
+// Con pocos botones no crecen: conservan el alto de una fila de doce
 function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
   return [
-    'flex cursor-pointer items-center rounded-sm px-1.5 py-1 text-left font-mono text-[0.66rem] uppercase leading-tight tracking-[0.08em]',
-    // En el submenu solo hay tres botones: conservan el alto de una fila de las
-    // doce y el resto de la columna queda vacio
-    creciendo ? 'flex-1' : 'flex-none basis-[calc(100%/12)]',
-    'transition-colors sm:px-3 sm:py-2 sm:text-[1.05rem] sm:tracking-[0.14em]',
+    'flex cursor-pointer items-center rounded-sm px-1.5 py-1 text-left font-mono text-[length:calc(0.66rem*var(--esc,1))] uppercase leading-tight tracking-[0.08em]',
+    creciendo ? 'flex-1' : 'flex-none min-h-[calc(100%/12)]',
+    'transition-colors sm:px-3 sm:py-2 sm:text-[length:calc(1.05rem*var(--esc,1))] sm:tracking-[0.14em]',
     // Solo linea superior: la inferior de cada boton y la superior del siguiente
     // se sumarian y darian 2 px entre botones y 1 px en los extremos. El ultimo
     // cierra la lista por abajo
@@ -160,21 +171,39 @@ function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
   ].join(' ')
 }
 
-// Submenu de APPS: VOLVER cierra, las demas abren su tutorial. El orden y las
-// claves salen de slugs.json, asi que reordenarlas no obliga a tocar el codigo
-const APPS_MENU = [
-  { clave: 'apps.volver', sub: null as number | null },
-  ...SLUGS_APPS.en.map((slug, i) => ({ clave: `apps.${slug}`, sub: i as number | null }))
-]
-
 function setMeta(selector: string, content: string) {
   const tag = document.head.querySelector<HTMLMetaElement>(selector)
   if (tag) tag.content = content
 }
 
+// Donde esta la web: una pagina de la guia (p y su variante v) o un video-tutorial (con la pagina de la guia
+// desde la que se abrio: su menu es el que se ve al lado)
+type Vista =
+  | { modo: 'guia'; p: number; v: number }
+  | { modo: 'video'; indice: number; sub: number | null; desde: number | null }
+
+// Direccion de una pagina de la guia
+function slugDe(g: Guia, p: number, v: number) {
+  return g.rutas.find((r) => r.p === p && r.v === v)?.s ?? g.rutas.find((r) => r.p === p)?.s ?? ''
+}
+
+// La misma pagina en el otro idioma: misma numeracion (7-5-2...) y, si hay varias, la misma posicion
+function equivalente(slug: string, antes: Guia, despues: Guia) {
+  if (slug === '') return despues.rutas[0]
+  const num = (s: string) => /^\d+(-\d+)*/.exec(s)?.[0] ?? null
+  const n = num(slug)
+  // sin numero: la contraportada va a la contraportada del otro idioma (como su hreflang); si no, la portada
+  if (n === null)
+    return antes.rutas[antes.rutas.length - 1].s === slug ? despues.rutas[despues.rutas.length - 1] : despues.rutas[0]
+  const de = (g: Guia) => g.rutas.filter((r) => num(r.s) === n)
+  const k = de(antes).findIndex((r) => r.s === slug)
+  const lista = de(despues)
+  return lista[Math.max(0, Math.min(k, lista.length - 1))] ?? despues.rutas[0]
+}
+
 export default function App() {
   const { t, i18n } = useTranslation()
-  const language = i18n.resolvedLanguage ?? 'en'
+  const language = (esIdiomaValido(i18n.resolvedLanguage ?? '') ? i18n.resolvedLanguage : 'en') as SupportedLanguage
   const video = useRef<HTMLVideoElement>(null)
   const [animacionLista, setAnimacionLista] = useState(false)
   const [intro, setIntro] = useState<'dentro' | 'saliendo' | 'fuera'>(() =>
@@ -182,10 +211,16 @@ export default function App() {
   )
   const [posicionPanel, setPosicionPanel] = useState<number | null>(null)
   const [panelVisible, setPanelVisible] = useState(false)
-  const [videoActivo, setVideoActivo] = useState(RUTA_INICIAL?.indice ?? 0)
-  const [appActiva, setAppActiva] = useState<number | null>(SUB_INICIAL)
-  // El submenu se abre al entrar en APPS y tambien al llegar por una ruta anidada
-  const [enApps, setEnApps] = useState(RUTA_INICIAL?.indice === APPS)
+  const [vista, setVista] = useState<Vista>(() =>
+    RUTA_INICIAL
+      ? { modo: 'video', indice: RUTA_INICIAL.indice, sub: RUTA_INICIAL.indice === APPS ? (RUTA_INICIAL.sub ?? 0) : null, desde: null }
+      : { modo: 'guia', p: 1, v: 0 }
+  )
+  // Direccion de la guia por resolver cuando lleguen sus datos (al entrar o al ir atras/adelante)
+  const [slugPendiente, setSlugPendiente] = useState<string | null>(RUTA_INICIAL ? null : (RUTA_GUIA_INICIAL?.slug ?? ''))
+  const [guias, setGuias] = useState<Partial<Record<SupportedLanguage, Guia>>>({})
+  const guia = guias[language]
+  const idiomaAnterior = useRef<SupportedLanguage>(language)
   const [pantallaCompleta, setPantallaCompleta] = useState(false)
   const [cajaUtil, setCajaUtil] = useState<{ izq: number; ancho: number } | null>(null)
   const menu = useRef<HTMLElement>(null)
@@ -194,6 +229,7 @@ export default function App() {
   const [esEscritorio, setEsEscritorio] = useState(false)
   const ocultador = useRef<number | null>(null)
   const zonaVideo = useRef<HTMLDivElement>(null)
+  const zonaGuia = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const pie = useRef<HTMLElement>(null)
   const arrastre = useRef<{ desdeY: number; desdePos: number } | null>(null)
@@ -207,6 +243,52 @@ export default function App() {
   const [velocidad, setVelocidad] = useState(0)
   const [tiempo, setTiempo] = useState(0)
   const [duracion, setDuracion] = useState(0)
+
+  const enVideo = vista.modo === 'video'
+  const videoActivo = vista.modo === 'video' ? vista.indice : 0
+  const appActiva = vista.modo === 'video' ? vista.sub : null
+
+  // Datos de la guia del idioma activo (una vez por idioma)
+  useEffect(() => {
+    if (guias[language]) return
+    let vivo = true
+    fetch(`/guia-web/${language}.json`)
+      .then((r) => r.json() as Promise<Guia>)
+      .then((g) => {
+        if (vivo) setGuias((a) => ({ ...a, [language]: g }))
+      })
+      .catch(() => undefined)
+    return () => {
+      vivo = false
+    }
+  }, [language, guias])
+
+  // Al llegar los datos: la direccion pendiente pasa a su pagina (si no existe, la portada)
+  useEffect(() => {
+    if (!guia || slugPendiente === null) return
+    const r = guia.rutas.find((x) => x.s === slugPendiente) ?? guia.rutas[0]
+    setVista({ modo: 'guia', p: r.p, v: r.v })
+    setSlugPendiente(null)
+  }, [guia, slugPendiente])
+
+  // Al cambiar de idioma, la misma pagina en el otro idioma
+  useEffect(() => {
+    const antes = idiomaAnterior.current
+    if (antes === language || !guia) return
+    const g0 = guias[antes]
+    idiomaAnterior.current = language
+    if (vista.modo !== 'guia' || !g0) return
+    const r = equivalente(slugDe(g0, vista.p, vista.v), g0, guia)
+    setVista({ modo: 'guia', p: r.p, v: r.v })
+  }, [language, guia, guias, vista])
+
+  // Pagina de la guia que se ve (o desde la que se abrio el video) y la que manda en el menu
+  const paginaDe = (p: number | null) => (p === null ? undefined : guia?.paginas.find((x) => x.p === p))
+  const paginaVista = vista.modo === 'guia' ? paginaDe(vista.p) : undefined
+  const paginaMenu =
+    vista.modo === 'guia'
+      ? paginaVista
+      : paginaDe(vista.desde ?? (guia ? guia.especiales[vista.sub === null ? '087_videos' : '087_videos_apps'] : null))
 
   // Queda marcada como vista al arrancar, para que recargar a media presentacion
   // no la repita
@@ -266,7 +348,7 @@ export default function App() {
     setTiempo(0)
     setDuracion(0)
     setAnimacionLista(false)
-  }, [videoActivo, appActiva, language])
+  }, [videoActivo, appActiva, language, enVideo])
 
   // Navegadores con ahorro de datos ignoran el preload y no disparan onLoadedData.
   // Se atiende a varios eventos y, si ninguno llega, se muestra igualmente
@@ -282,7 +364,7 @@ export default function App() {
       eventos.forEach((e) => v.removeEventListener(e, listo))
       window.clearTimeout(respaldo)
     }
-  }, [videoActivo, appActiva])
+  }, [videoActivo, appActiva, enVideo])
 
   // Mantiene sincronizados el reloj y la barra con la reproduccion
   useEffect(() => {
@@ -300,7 +382,7 @@ export default function App() {
       v.removeEventListener('timeupdate', alAvanzar)
       v.removeEventListener('loadedmetadata', alTenerDatos)
     }
-  }, [])
+  }, [enVideo])
 
   // El navegador reinicia playbackRate al cargar el video, hay que reaplicarlo
   useEffect(() => {
@@ -444,9 +526,12 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', alCambiar)
   }, [])
 
-  const mostrarVideo = (indice: number, sub: number | null = null) => {
-    setVideoActivo(indice)
-    setAppActiva(sub)
+  // Cada pagina de la guia empieza arriba del todo
+  useEffect(() => {
+    zonaGuia.current?.scrollTo({ top: 0 })
+  }, [vista])
+
+  const prepararVideo = () => {
     setEnPausa(true)
     setTiempo(0)
     setDuracion(0)
@@ -455,43 +540,71 @@ export default function App() {
     posponerOcultado()
   }
 
-  // Pulsar en el menu anade una entrada al historial: el boton atras funciona
-  const elegirVideo = (indice: number) => {
-    // APPS abre el submenu y muestra ya la primera app, para no dejar el hueco vacio
-    const sub = indice === APPS ? 0 : null
-    mostrarVideo(indice, sub)
-    setEnApps(indice === APPS)
+  // Ir a una pagina de la guia: anade una entrada al historial, el boton atras funciona
+  const irAPagina = (p: number, v = 0) => {
+    if (pantallaCompleta) setPantallaCompleta(false)
+    setVista({ modo: 'guia', p, v })
+    if (guia) window.history.pushState(null, '', rutaGuia(language, slugDe(guia, p, v)))
+  }
+
+  // Abrir un video-tutorial; su menu es el de la pagina desde la que se abre
+  const abrirVideo = (indice: number, sub: number | null) => {
+    const desde = vista.modo === 'guia' ? vista.p : vista.desde
+    prepararVideo()
+    setVista({ modo: 'video', indice, sub, desde })
     window.history.pushState(null, '', rutaDe(language, indice, sub))
   }
 
-  const elegirApp = (sub: number) => {
-    mostrarVideo(APPS, sub)
-    window.history.pushState(null, '', rutaDe(language, APPS, sub))
-  }
-
-  // VOLVER cierra el submenu y baja al primer punto de la lista: APPS es solo
-  // un enlace, no debe quedarse marcado ni dejar el hueco del video vacio
-  const salirDeApps = () => {
-    setEnApps(false)
-    mostrarVideo(0)
-    window.history.pushState(null, '', rutaDe(language, 0))
+  // Enlaces de las paginas de la guia: otra pagina, un video-tutorial de esta web o una web de fuera
+  const ir = (d: DestinoGuia) => {
+    if (d.p) {
+      irAPagina(d.p, d.v ?? 0)
+      return
+    }
+    if (!d.url) return
+    const u = new URL(d.url)
+    if (u.hostname === 'ap3c.app') {
+      const r = leerRuta(u.pathname)
+      if (r) {
+        abrirVideo(r.indice, r.indice === APPS ? (r.sub ?? 0) : r.sub)
+        return
+      }
+      const g = leerRutaGuia(u.pathname)
+      if (g && guia) {
+        const x = guia.rutas.find((y) => y.s === g.slug) ?? guia.rutas[0]
+        irAPagina(x.p, x.v)
+        return
+      }
+    }
+    window.open(d.url, '_blank', 'noopener,noreferrer')
   }
 
   // Atras y adelante del navegador
   useEffect(() => {
     const alNavegar = () => {
       const ruta = leerRuta(window.location.pathname)
-      if (!ruta) return
-      mostrarVideo(ruta.indice, ruta.indice === APPS ? (ruta.sub ?? 0) : ruta.sub)
-      setEnApps(ruta.indice === APPS)
-      if (ruta.idioma !== language) void i18n.changeLanguage(ruta.idioma)
+      if (ruta) {
+        prepararVideo()
+        setVista((a) => ({
+          modo: 'video',
+          indice: ruta.indice,
+          sub: ruta.indice === APPS ? (ruta.sub ?? 0) : ruta.sub,
+          desde: a.modo === 'guia' ? a.p : a.desde
+        }))
+        if (ruta.idioma !== language) void i18n.changeLanguage(ruta.idioma)
+        return
+      }
+      const g = leerRutaGuia(window.location.pathname)
+      if (!g) return
+      if (g.idioma !== language) {
+        idiomaAnterior.current = g.idioma
+        void i18n.changeLanguage(g.idioma)
+      }
+      setSlugPendiente(g.slug)
     }
     window.addEventListener('popstate', alNavegar)
     return () => window.removeEventListener('popstate', alNavegar)
   })
-
-  // APPS es solo un enlace al submenu: no tiene portada ni video propios
-  const sinMedia = videoActivo === APPS && appActiva === null
 
   const irA = (segundos: number) => {
     const v = video.current
@@ -532,17 +645,125 @@ export default function App() {
     return () => observador.disconnect()
   }, [])
 
-  // El idioma y el video activos deben reflejarse en el documento y en la
-  // direccion. Tambien cubre la entrada por la raiz, que no tiene camino valido
+  // ---- MENU LATERAL: el mismo que la franja de la guia en la pagina que se ve. Nivel 1 (portada e indice
+  // general): los catorce capitulos y, al final, el menu extra GUIA APP PLACE. Niveles de dentro: << VOLVER, el
+  // titulo del nivel si lo lleva y sus opciones (la de la pagina, marcada); bajo la marcada, si ocupa varias
+  // paginas, sus paginas numeradas
+  type Boton = { t: string; activo: boolean; accion: () => void; paginas?: { n: number; activo: boolean; accion: () => void }[] }
+  const botones: Boton[] = []
+  let nivel1 = false
+  if (guia && paginaMenu) {
+    const m = paginaMenu.menu
+    if (m === null) {
+      nivel1 = true
+      // 19-11 23:11 el administrador: arriba del todo, PORTADA, sin numero (la numeracion sigue siendo la de la guia)
+      botones.push({
+        t: t('guia.portada'),
+        activo: vista.modo === 'guia' && paginaMenu.p === guia.especiales['01_portada'],
+        accion: () => irAPagina(guia.especiales['01_portada'])
+      })
+      guia.corto.forEach((c, i) =>
+        // 04-12 TAREA 0033: la SECCION 1 (CÓMO USAR ESTA GUÍA) no va en la web: su nombre llega vacio y no se pinta
+        c === '' ? undefined : botones.push({
+          t: i === 0 ? c : `${i} ${c}`, // 04-12 TAREA 0033: como la guia: ÍNDICE sin numero y las secciones con su numero (la 1 no va en la web)
+          // 23-11 el administrador: al llegar con VOLVER, en amarillo el boton del que vienes (variante 200 + capitulo)
+          activo: vista.modo === 'guia' && (vista.v >= 200 ? vista.v - 200 === i : paginaMenu.cap === i),
+          accion: () => irAPagina(guia.inicio[i])
+        })
+      )
+    } else {
+      botones.push({ t: `<< ${t('apps.volver')}`, activo: false, accion: () => irAPagina(m.volver.p ?? 0, m.volver.v ?? 0) })
+      if (!m.sinTitulo) botones.push({ t: m.titulo, activo: false, accion: () => irAPagina(m.tituloPag) })
+      const pv = vista.modo === 'guia' ? vista : null
+      m.items.forEach((it, idx) => {
+        // En un video, la opcion marcada es la de la pagina desde la que se abrio; al llegar con VOLVER (23-11), el
+        // boton del que vienes (variante 100 + boton)
+        // 04-12 TAREA 0033: en un video, la opcion del menu que abre ese video (8.3.x), como en la guia
+        const rv = it.to.url ? leerRuta(new URL(it.to.url).pathname) : null
+        const activo =
+          pv === null
+            ? vista.modo === 'video' && rv
+              ? rv.indice === vista.indice && (rv.indice === APPS ? (rv.sub ?? 0) === vista.sub : true)
+              : it.yo && !(vista.modo === 'video' && m.items.some((o) => o.to.url))
+            : pv.v >= 100 && pv.v < 200
+              ? idx === pv.v - 100
+              : pv.v > 0 && pv.v < 200 // 23-11: v >= 300 (fila del indice en amarillo): el menu, como la pagina
+                ? it.to.p === pv.p && (it.to.v ?? 0) === pv.v
+                : it.yo || (it.to.p === pv.p && !(it.to.v ?? 0))
+        botones.push({
+          t: it.t,
+          activo,
+          accion: () => (it.to.p ? irAPagina(it.to.p, it.to.v ?? 0) : ir(it.to)), // 04-12 TAREA 0033: o el video (url)
+          paginas:
+            activo && it.pags.length > 1
+              ? it.pags.map((p, k) => ({ n: k + 1, activo: pv?.p === p, accion: () => irAPagina(p) }))
+              : undefined
+        })
+      })
+    }
+  }
+  // Como en la guia: si no caben con su nombre, solo con su numero (los nombres estan en el indice del capitulo)
+  const soloNumero = !nivel1 && Boolean(paginaMenu?.soloNum)
+  // 23-11: como la guia (solo numeros): «RAZÓN 01» / «REASON 01» enteros y, si el apartado tiene varias paginas, su «(k)»
+  const numCorto = (t: string) => {
+    const raz = /^(RAZÓN|REASON) \d+/.exec(t)
+    const k = /\(\d+\)$/.exec(t)
+    return (raz ? raz[0] : t.split(' ')[0]) + (k && !raz ? ' ' + k[0] : '')
+  }
+  // Las palabras largas del menu llevan sus puntos de corte: si no caben, se parten con guion por su silaba
+  const conGuiones = (texto: string) =>
+    // solo en ingles: en espanol Chrome ya parte bien y asi el menu mide exactamente lo mismo que antes
+    guia?.guiones && language === 'en' ? texto.replace(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{6,}/g, (w) => guia.guiones?.[w] ?? w) : texto
+  const creciendo = botones.length >= 9
+
+  // 19-11 21:53 el administrador: el menu nunca se desplaza. Si sus botones no caben, la letra baja de 4 en 4 %
+  // hasta que caben todos; el menu conserva el ancho que tenia con la letra normal
+  const firmaMenu = `${language}|${botones.map((b) => b.t + (b.paginas?.length ?? '')).join('#')}`
+  const [ajusteMenu, setAjusteMenu] = useState<{ firma: string; esc: number; ancho: number }>({ firma: '', esc: 1, ancho: 0 })
+  const [tamVentana, setTamVentana] = useState(0)
   useEffect(() => {
-    const camino = rutaDe(language, videoActivo, appActiva)
+    const cambio = () => setTamVentana((n) => n + 1)
+    window.addEventListener('resize', cambio)
+    return () => window.removeEventListener('resize', cambio)
+  }, [])
+  useLayoutEffect(() => {
+    const n = menu.current
+    if (!n) return
+    const clave = `${firmaMenu}|${tamVentana}`
+    if (ajusteMenu.firma !== clave) {
+      // menu nuevo o ventana nueva: se vuelve a medir con la letra normal
+      if (ajusteMenu.esc !== 1 || ajusteMenu.firma !== clave) setAjusteMenu({ firma: clave, esc: 1, ancho: 0 })
+      return
+    }
+    if (n.scrollHeight > n.clientHeight + 1 && ajusteMenu.esc > 0.4) {
+      const ancho = ajusteMenu.esc === 1 ? n.getBoundingClientRect().width : ajusteMenu.ancho
+      setAjusteMenu({ firma: clave, esc: Math.round((ajusteMenu.esc - 0.04) * 100) / 100, ancho })
+    }
+  })
+
+  // Nombre de lo que se ve: la opcion marcada del menu, el titulo del nivel o el de la web
+  const nombreVista = (() => {
+    if (vista.modo === 'video') return appActiva === null ? t(`videos.v${videoActivo}`) : t(`apps.${SLUGS_APPS.en[appActiva]}`)
+    const marcado = botones.find((b) => b.activo && !b.t.startsWith('<<'))
+    if (marcado && !nivel1) return marcado.t
+    if (paginaVista?.menu && !paginaVista.menu.sinTitulo) return paginaVista.menu.titulo
+    if (paginaVista?.nombre) return paginaVista.nombre
+    if (marcado) return paginaVista?.nombre ?? marcado.t.replace(/^\d+\s+/, '')
+    return t('hero.title')
+  })()
+
+  // El idioma y lo que se ve deben reflejarse en el documento y en la direccion
+  useEffect(() => {
+    let camino: string | null = null
+    if (vista.modo === 'video') camino = rutaDe(language, vista.indice, vista.sub)
+    else if (guia && slugPendiente === null) camino = rutaGuia(language, slugDe(guia, vista.p, vista.v))
+    if (camino === null) return
     if (window.location.pathname !== camino) {
       window.history.replaceState(null, '', camino)
     }
 
-    const nombre =
-      appActiva === null ? t(`videos.v${videoActivo}`) : t(`apps.${SLUGS_APPS.en[appActiva]}`)
-    const title = `${nombre} | ${t('hero.title')}`
+    // Portada y contraportada no tienen nombre propio: el titulo de la web, sin repetirlo dos veces
+    const title = nombreVista === t('hero.title') ? t('meta.title') : `${nombreVista} | ${t('hero.title')}`
     const description = t('meta.description')
     const url = `https://ap3c.app${camino}`
 
@@ -556,7 +777,7 @@ export default function App() {
 
     const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (canonical) canonical.href = url
-  }, [language, videoActivo, appActiva, t])
+  }, [language, vista, guia, slugPendiente, nombreVista, t])
 
   return (
     <div className="relative min-h-dvh overflow-hidden">
@@ -567,54 +788,90 @@ export default function App() {
 
       <nav
         ref={menu}
-        aria-label="Videos"
-        style={esEscritorio && !pantallaCompleta ? { left: borde.izq } : undefined}
+        aria-label={t('guia.menu')}
+        style={
+          {
+            ...(esEscritorio && !pantallaCompleta ? { left: borde.izq } : {}),
+            ...(ajusteMenu.esc < 1 ? { width: ajusteMenu.ancho } : {}),
+            '--esc': ajusteMenu.esc
+          } as CSSProperties
+        }
         className={[
-          'absolute bottom-[44px] left-0 top-[66px] z-10 flex w-[70px] flex-col sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:pl-3 sm:pr-1',
+          'absolute bottom-[44px] left-0 top-[66px] z-10 flex w-[70px] flex-col overflow-hidden sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:max-w-[300px] sm:pl-3 sm:pr-1',
           pantallaCompleta ? 'hidden' : ''
         ].join(' ')}
       >
-        {enApps
-          ? APPS_MENU.map((entrada, i) => {
-              const activo = entrada.sub !== null && entrada.sub === appActiva
-              return (
-                <button
-                  key={entrada.clave}
-                  type="button"
-                  onClick={() => (entrada.sub === null ? salirDeApps() : elegirApp(entrada.sub))}
-                  aria-current={activo ? 'true' : undefined}
-                  className={claseBoton(activo, false, i === APPS_MENU.length - 1)}
-                >
-                  <span className={i === 0 ? undefined : 'min-w-0 hyphens-auto break-words'}>
-                    {entrada.sub === null ? `<< ${t(entrada.clave)}` : t(entrada.clave)}
+        {botones.map((b, i) => (
+          <div key={`${i}-${b.t}`} className={['flex flex-col', creciendo ? 'flex-1' : 'flex-none min-h-[calc(100%/12)]'].join(' ')}>
+            <button
+              type="button"
+              onClick={b.accion}
+              aria-current={b.activo ? 'true' : undefined}
+              className={[
+                claseBoton(b.activo, true, i === botones.length - 1 && !nivel1 && !b.paginas),
+                '' /* 20-11 09:49: «<< VOLVER» a la izquierda, alineado con los numeros del menu (mismo margen) */
+              ].join(' ')}
+            >
+              {b.t.startsWith('<<') ? (
+                // 19-11 23:42 el administrador: «<< VOLVER» como en la guia: amarillo calido (255,222,80), trazo
+                // grueso y «VOLVER» mas grande que «<<» y que los demas botones (letra 4 frente a 3)
+                // En PC el boton guarda el ancho de «<< VOLVER» con la letra normal (el menu no cambia de ancho) y encima
+                // va el de la guia, con las letras un poco mas juntas, como en la guia, para que quepa
+                <span className="relative sm:inline-block">
+                  <span aria-hidden="true" className="invisible hidden sm:inline">{b.t}</span>
+                  <span className="font-bold text-[#ffde50] sm:absolute sm:inset-0 sm:flex sm:items-center sm:justify-start sm:gap-[0.35em] sm:whitespace-nowrap sm:tracking-[0.02em]">
+                    <span>{'<<'}</span> <span className="text-[1.333em]">{b.t.slice(2).trim()}</span>
                   </span>
-                </button>
-              )
-            })
-          : PORTADAS.en.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => elegirVideo(i)}
-                aria-current={i === videoActivo ? 'true' : undefined}
-                className={claseBoton(i === videoActivo, true, i === PORTADAS.en.length - 1)}
-              >
-                {/* Solo el primer punto parte la palabra: es la unica que no cabe entera */}
-                <span
-                  className={
-                    i === 0
-                      ? 'min-w-0 hyphens-auto break-words'
-                      : // APPs lleva la ese minuscula a proposito, asi que este
-                        // boton no puede heredar el uppercase de los demas
-                        i === APPS
-                        ? 'normal-case'
-                        : undefined
-                  }
-                >
-                  {i === APPS ? 'APPs >>' : t(`videos.v${i}`)}
                 </span>
-              </button>
-            ))}
+              ) : (
+                <span className="min-w-0 hyphens-auto break-words">
+                  {soloNumero ? numCorto(b.t) : conGuiones(b.t)}
+                </span>
+              )}
+            </button>
+            {b.paginas && (
+              <span className="flex flex-wrap gap-1 border-l-[3px] border-l-transparent px-1.5 py-1 sm:px-3">
+                {b.paginas.map((q) => (
+                  <button
+                    key={q.n}
+                    type="button"
+                    onClick={q.accion}
+                    aria-current={q.activo ? 'true' : undefined}
+                    className={[
+                      'min-w-[1.6rem] cursor-pointer rounded-sm border border-crema/60 px-1 py-0.5 text-center font-mono text-[length:calc(0.66rem*var(--esc,1))] sm:min-w-[2.2rem] sm:text-[length:calc(0.95rem*var(--esc,1))]',
+                      q.activo ? 'bg-accent text-deep' : 'text-crema hover:bg-line/40'
+                    ].join(' ')}
+                  >
+                    {q.n}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+        ))}
+        {nivel1 && (
+          <a
+            href={PDF_GUIA[language]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={[claseBoton(false, creciendo, true), 'text-accent'].join(' ')}
+          >
+            <span className="min-w-0 hyphens-auto break-words">{t('guia.pdf')}</span>
+          </a>
+        )}
+        {/* 20-11 09:23 el administrador: en toda la seccion de CONTACTO (13), abajo del menu, CONTACTANOS VIA TELEGRAM
+            (azul, como el de la portada; abre el mismo Telegram). 20-11 13:39: PEGADO al ultimo boton del menu (sin mt-auto) */}
+        {!nivel1 && vista.modo === 'guia' && paginaMenu?.cap === (guia?.capContacto ?? 12) && (
+          <a
+            href="https://t.me/ap3cApp"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={[claseBoton(true, false, true), 'justify-center !text-center'].join(' ')}
+          >
+            {/* 20-11 14:56 el administrador: el mismo tipo de texto que «<< VOLVER» (amarillo calido, negrita, letra grande) */}
+            <span className="min-w-0 hyphens-auto break-words font-bold text-[#ffde50] text-[1.333em] leading-tight tracking-[0.02em]">{conGuiones(t('guia.telegram'))}</span>
+          </a>
+        )}
       </nav>
 
       <div
@@ -625,7 +882,20 @@ export default function App() {
             : 'absolute bottom-[48px] left-[70px] right-0 top-[58px] m-auto aspect-[720/1606] h-[min(calc(100dvh-106px),calc((100vw-70px)*2.2306))] sm:bottom-0 sm:left-[220px] sm:top-0 sm:mx-auto sm:my-0 sm:h-dvh'
         }
       >
-        {!sinMedia && (
+        {!enVideo && (
+          <div ref={zonaGuia} className="h-full w-full overflow-hidden">
+            {paginaVista && slugPendiente === null ? (
+              <GuiaPagina pagina={paginaVista as Pagina} ir={ir} titulo={nombreVista} v={vista.modo === 'guia' ? vista.v : 0} />
+            ) : (
+              <div role="status" aria-live="polite" className="flex h-full items-center justify-center gap-[18px]">
+                <span aria-hidden="true" className="size-[30px] animate-spin rounded-full border-[3px] border-line border-t-accent" />
+                <span className="font-mono text-lg uppercase tracking-[0.16em] text-muted">{t('guia.cargando')}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {enVideo && (
         <video
           ref={video}
           src={videoDe(language, videoActivo, appActiva)}
@@ -645,7 +915,7 @@ export default function App() {
         />
         )}
 
-        {!sinMedia && !animacionLista && (
+        {enVideo && !animacionLista && (
           <div
             role="status"
             aria-live="polite"
@@ -660,7 +930,7 @@ export default function App() {
             </span>
           </div>
         )}
-        {!sinMedia && (
+        {enVideo && (
         <div
             ref={panel}
             onPointerDown={empezarArrastre}
@@ -795,20 +1065,31 @@ export default function App() {
         )}
       </div>
 
-      <img
-        ref={logoCabecera}
-        style={
-          esEscritorio && !pantallaCompleta ? { left: borde.izq + SANGRIA_CABECERA } : undefined
-        }
-        src="/logo-app-place.webp"
-        alt="App Place Catalog"
-        width={256}
-        height={256}
-        className={[
-          'absolute left-0 top-0 z-10 w-16 sm:w-32',
-          intro === 'fuera' ? 'opacity-100' : 'opacity-0'
-        ].join(' ')}
-      />
+      {/* 19-11 21:24 el administrador: el logo lleva a la portada del idioma que se ve (antes no habia como volver) */}
+      <a
+        href={`/${language}`}
+        aria-label={t('meta.title')}
+        onClick={(e) => {
+          if (!guia) return
+          e.preventDefault()
+          irAPagina(guia.especiales['01_portada'])
+        }}
+      >
+        <img
+          ref={logoCabecera}
+          style={
+            esEscritorio && !pantallaCompleta ? { left: borde.izq + SANGRIA_CABECERA } : undefined
+          }
+          src="/logo-app-place.webp"
+          alt="App Place Catalog"
+          width={256}
+          height={256}
+          className={[
+            'absolute left-0 top-0 z-10 w-16 cursor-pointer sm:w-32',
+            intro === 'fuera' ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          ].join(' ')}
+        />
+      </a>
 
       <p
         ref={sloganCabecera}
