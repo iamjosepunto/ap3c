@@ -1,4 +1,4 @@
-﻿// UBICACION: src/guia/GuiaPagina.tsx
+// UBICACION: src/guia/GuiaPagina.tsx
 // Pinta una pagina de la guia con el aspecto de la web: lo mismo y en el mismo sitio que en la guia en PDF
 // (textos, recuadros, pantallas de la app con sus señales numeradas, enlaces), pero con los colores y la letra
 // de la web. Todo va en un SVG con las coordenadas de la guia, asi escala a cualquier tamaño sin descolocarse
@@ -11,33 +11,10 @@ export const ANCHO = 766
 // Colores de la guia -> colores de la web (src/index.css). La guia es amarilla con letra azul oscuro; la web
 // es azul oscuro con letra crema
 const clave = (c: Rgb) => c.join(',')
-const TEXTO: Record<string, string> = {
-  '13,63,110': '#e3a94a', // TITULO -> dorado (acento): 19-11 15:56 «títulos en dorado», nunca del color de la explicación
-  '27,42,74': '#f3ebda', // ESLOGAN (portada y contraportada) -> crema, como el eslogan de la cabecera de la web
-  '0,0,0': '#eaf0fa', // NEGRO -> ink
-  '0,100,180': '#7cbcff', // DESTACADO -> azul claro
-  '255,255,255': '#ffffff',
-  '46,125,50': '#7fd88b', // VERDE
-  '211,47,47': '#ff8a80', // ROJO
-  '120,120,120': '#8fa1c0' // GRIS -> muted
-}
-const RELLENO: Record<string, string> = {
-  '255,255,255': '#17263f', // tarjeta blanca -> surface
-  '255,250,225': '#1c2e4d', // fila crema de los indices
-  '253,248,235': '#1c2e4d', // CREMA
-  '255,248,225': '#1c2e4d', // 04-12 TAREA 0033: CREMA de hoy (recuadro de la portada, celdas de las cabeceras)
-  '13,63,110': '#e3a94a', // TITULO como relleno o franja -> acento
-  '33,150,243': '#0374df', // AZUL -> azul del logo
-  '46,125,50': '#2e7d32',
-  '211,47,47': '#c62828',
-  '176,176,176': '#3a4a66', // boton gris (sin enlace)
-  '254,205,7': '#e3a94a' // AMARILLO -> acento
-}
-const BORDE: Record<string, string> = {
-  '13,63,110': '#26385c', // TITULO -> line
-  '0,0,0': '#000000',
-  '46,125,50': '#2e7d32'
-}
+// 06-12 TAREA 0036 el administrador: la web con los colores de la guia («Toda la web»): cada color tal cual
+const TEXTO: Record<string, string> = {}
+const RELLENO: Record<string, string> = {}
+const BORDE: Record<string, string> = {}
 const rgb = (c: Rgb) => `rgb(${c[0]},${c[1]},${c[2]})`
 const colTexto = (c: Rgb) => TEXTO[clave(c)] ?? rgb(c)
 const colRelleno = (c: Rgb) => RELLENO[clave(c)] ?? rgb(c)
@@ -65,7 +42,7 @@ function Insignia({ cx, cy, n }: { cx: number; cy: number; n: number }) {
 
 // 04-12 TAREA 0033: simbolos de la guia (Pagina.cs Estrella, Vineta, VinetaC), con la misma forma y en el mismo sitio:
 // estrella de 5 puntas y circulo con flecha blanca «>», en el azul de los botones de la web
-const AZUL_SIMBOLO = '#0374df'
+const AZUL_SIMBOLO = '#2196f3' // 06-12 TAREA 0036: AZUL de la guia
 function Vineta({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   const s = r / 5.2
   const a = Math.round(1.6 * s), b = Math.round(2.6 * s), g = Math.max(3, Math.round(0.9 * s))
@@ -132,6 +109,7 @@ function Dibujo({ e, idx, dorado }: { e: Elemento; idx: number; dorado: Caja[] }
         return (
           <g>
             <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={8} fill={colRelleno(e.c)} stroke="#f3ebda" strokeOpacity={0.35} strokeWidth={2} />
+            <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={8} fill="url(#relieve)" />
             {e.ls.map((l, i) => (
               <text
                 key={i}
@@ -139,7 +117,7 @@ function Dibujo({ e, idx, dorado }: { e: Elemento; idx: number; dorado: Caja[] }
                 y={t0 + i * e.paso! + 9 * e.e}
                 fontSize={tam(e.e)}
                 textAnchor="middle"
-                fill="#f3ebda"
+                fill="#ffffff" // 06-12 TAREA 0036: letra blanca, como en la guia
                 fontWeight={600}
                 className="font-mono"
                 xmlSpace="preserve"
@@ -155,12 +133,13 @@ function Dibujo({ e, idx, dorado }: { e: Elemento; idx: number; dorado: Caja[] }
       return (
         <g>
           <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={8} fill={(e as { am?: number }).am ? '#fecd07' : colRelleno(e.c)} stroke="#f3ebda" strokeOpacity={0.35} strokeWidth={2} />
+          <rect x={e.x} y={e.y} width={e.w} height={e.h} rx={8} fill="url(#relieve)" />
           <text
             x={e.x + e.w / 2}
             y={e.y + e.h / 2 + 4 * e.e}
             fontSize={tam(e.e)}
             textAnchor="middle"
-            fill={(e as { am?: number }).am ? '#0d3f6e' : '#f3ebda'}
+            fill={(e as { am?: number }).am ? '#0d3f6e' : '#ffffff'} // 06-12 TAREA 0036: letra blanca, como en la guia
             fontWeight={600}
             className="font-mono"
             {...(e.s.length > 1 ? { textLength: w, lengthAdjust: 'spacingAndGlyphs' } : {})}
@@ -179,7 +158,7 @@ function Dibujo({ e, idx, dorado }: { e: Elemento; idx: number; dorado: Caja[] }
     case 'l':
       return <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke={colBorde(e.c)} strokeWidth={e.g} />
     case 'c':
-      return <circle cx={e.x} cy={e.y} r={e.r} fill={e.lit ? rgb(e.c) : e.r <= 12 ? '#e3a94a' : colRelleno(e.c)} />
+      return <circle cx={e.x} cy={e.y} r={e.r} fill={e.lit ? rgb(e.c) : colRelleno(e.c) /* 06-12 TAREA 0036: su color de la guia */} />
     case 'a':
       return <circle cx={e.x} cy={e.y} r={e.r - e.g / 2} fill="none" stroke={colRelleno(e.c)} strokeWidth={e.g} />
     case 'g':
@@ -270,6 +249,22 @@ export default function GuiaPagina({
       aria-label={titulo}
       className="block h-full w-full select-text"
     >
+      {/* 06-12 TAREA 0036 el administrador: la pagina con el fondo amarillo de la guia (su degradado: mas claro arriba) */}
+      <defs>
+        <linearGradient id="fondoGuia" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fedb4e" />
+          <stop offset="0.45" stopColor="#fed016" />
+          <stop offset="1" stopColor="#fecd07" />
+        </linearGradient>
+        {/* 06-12 13:51 TAREA 0036 el administrador: botones en 3D (luz arriba, sombra abajo), encima de su color */}
+        <linearGradient id="relieve" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity={0.4} />
+          <stop offset="0.18" stopColor="#ffffff" stopOpacity={0.08} />
+          <stop offset="0.6" stopColor="#000000" stopOpacity={0} />
+          <stop offset="1" stopColor="#000000" stopOpacity={0.32} />
+        </linearGradient>
+      </defs>
+      <rect x={X_INI} y={0} width={ANCHO} height={alto} fill="url(#fondoGuia)" />
       {pagina.el.map((e, i) => (
         <Dibujo key={i} e={e} idx={i} dorado={dorado} />
       ))}

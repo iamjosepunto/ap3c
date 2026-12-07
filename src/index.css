@@ -15,6 +15,10 @@
   --color-accent: #e3a94a;
   --color-crema: #f3ebda;
   --color-logo: #0374df;
+  /* 06-12 TAREA 0036 el administrador: colores de la guia para el menu y la pagina de la guia (el fondo de la web, como estaba) */
+  --color-amarillo: #fecd07; /* AMARILLO: fondo de la pagina y boton elegido */
+  --color-esmeralda: #009b77; /* ESMERALDA: lo que se pulsa */
+  --color-franja: #0d3f6e; /* TITULO (azul marino): letra del boton elegido. 06-12 13:50 el administrador: sin franja detras del menu */
 }
 
 @layer base {

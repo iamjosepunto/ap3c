@@ -164,10 +164,12 @@ function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
     // se sumarian y darian 2 px entre botones y 1 px en los extremos. El ultimo
     // cierra la lista por abajo
     'border-l-[3px] border-t border-t-crema',
+    // 06-12 13:51 TAREA 0036 el administrador: botones en 3D (luz arriba, sombra abajo, como los de la guia), sin cambiar tamaños
+    'shadow-[inset_0_3px_0_rgb(255_255_255/0.35),inset_0_-4px_0_rgb(0_0_0/0.28)]',
     ultimo ? 'border-b border-b-crema' : '',
     activo
-      ? 'border-l-accent bg-logo text-crema'
-      : 'border-l-transparent text-muted hover:border-l-line hover:text-crema'
+      ? 'border-l-accent bg-amarillo text-franja' // 06-12 TAREA 0036: como en la guia: el elegido en amarillo con letra azul marino
+      : 'border-l-transparent bg-esmeralda text-white hover:border-l-accent' // y los demas en verde esmeralda con letra blanca
   ].join(' ')
 }
 
@@ -866,8 +868,9 @@ export default function App() {
             href="https://t.me/ap3cApp"
             target="_blank"
             rel="noopener noreferrer"
-            className={[claseBoton(true, false, true), 'justify-center !text-center'].join(' ')}
+            className={[claseBoton(false, false, true), 'justify-center !text-center'].join(' ')}
           >
+            {/* 06-12 14:03 TAREA 0036 el administrador: verde esmeralda como el resto de botones (en amarillo no se leia) */}
             {/* 20-11 14:56 el administrador: el mismo tipo de texto que «<< VOLVER» (amarillo calido, negrita, letra grande) */}
             <span className="min-w-0 hyphens-auto break-words font-bold text-[#ffde50] text-[1.333em] leading-tight tracking-[0.02em]">{conGuiones(t('guia.telegram'))}</span>
           </a>
