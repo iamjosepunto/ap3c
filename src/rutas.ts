@@ -11,6 +11,7 @@ const IDIOMAS: readonly SupportedLanguage[] = ['en', 'es']
 // el texto de un menu, los enlaces ya compartidos siguen valiendo
 export const SLUGS: Record<SupportedLanguage, readonly string[]> = slugs.principal
 export const SLUGS_APPS: Record<SupportedLanguage, readonly string[]> = slugs.apps
+export const ALIAS: Record<SupportedLanguage, Readonly<Record<string, string>>> = slugs.alias
 
 // APPS no reproduce nada: abre su propio submenu, colgado de su misma direccion
 export const APPS = SLUGS.en.indexOf('apps')
@@ -60,7 +61,12 @@ export function leerRutaGuia(camino: string): RutaGuia | null {
   if (partes.length < 1 || partes.length > 2) return null
   const [idioma, slug] = partes
   if (!esIdiomaValido(idioma)) return null
-  return { idioma, slug: slug ?? '' }
+  // 09-12-2026 TAREA 0041: direcciones fijas (las que pide Google Play) que abren una pagina de la guia:
+  // /es/privacidad y /en/privacy abren 11.5 TEXTO DE LA PRIVACIDAD; y las de 12.1 con 13 botones siguen
+  // valiendo y abren la de 14 (slugs.json, «alias»)
+  const s = slug ?? ''
+  const tabla = ALIAS[idioma]
+  return { idioma, slug: Object.prototype.hasOwnProperty.call(tabla, s) ? tabla[s] : s }
 }
 
 export function rutaGuia(idioma: string, slug: string) {

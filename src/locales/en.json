@@ -19,7 +19,9 @@
     "en": "English"
   },
   "footer": {
-    "rights": "All rights reserved"
+    "rights": "All rights reserved",
+    "privacy": "Privacy policy",
+    "privacySlug": "privacy"
   },
   "controls": {
     "stop": "Stop",
@@ -49,6 +51,9 @@
     "volver": "Back",
     "love-and-friends": "Love & Friends",
     "languages": "Languages"
+  },
+  "eliminar": {
+    "aviso": "TO DELETE YOUR ACCOUNT, WRITE TO @AP3CAPP ON TELEGRAM"
   },
   "guia": {
     "menu": "Guide menu",

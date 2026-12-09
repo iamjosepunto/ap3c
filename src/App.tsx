@@ -9,11 +9,15 @@ import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import type { SupportedLanguage } from './i18n'
 import i18next from './i18n'
-import { APPS, SLUGS_APPS, esIdiomaValido, leerRuta, leerRutaGuia, rutaDe, rutaGuia } from './rutas'
+import { APPS, SLUGS, SLUGS_APPS, esIdiomaValido, leerRuta, leerRutaGuia, rutaDe, rutaGuia } from './rutas'
 import GuiaPagina from './guia/GuiaPagina'
 import type { Destino as DestinoGuia, Guia, Pagina } from './guia/tipos'
 
 const VELOCIDADES = [1, 1.5, 2, 3, 4]
+
+// 09-12-2026 TAREA 0041: el video-tutorial ELIMINAR CUENTA (/es/eliminar-cuenta, /en/delete-account) lleva arriba
+// del todo como pedir el borrado sin la app (lo exige Google Play)
+const ELIMINAR_CUENTA = SLUGS.en.indexOf('delete-account')
 
 const PORTADAS: Record<SupportedLanguage, string[]> = {
   // El numero del archivo es el del tutorial, que empieza en 1, no en 0
@@ -743,6 +747,23 @@ export default function App() {
     }
   })
 
+  // 09-12-2026 TAREA 0041: enlace del pie a la politica de privacidad (/es/privacidad, /en/privacy: la guia 11.5)
+  const enlacePrivacidad = (clase: string) => (
+    <a
+      href={rutaGuia(language, t('footer.privacySlug'))}
+      onClick={(e) => {
+        const g = leerRutaGuia(rutaGuia(language, t('footer.privacySlug')))
+        const x = g && guia ? guia.rutas.find((y) => y.s === g.slug) : undefined
+        if (!x) return
+        e.preventDefault()
+        irAPagina(x.p, x.v)
+      }}
+      className={['whitespace-nowrap text-crema/80 underline underline-offset-2 transition-colors hover:text-crema', clase].join(' ')}
+    >
+      {t('footer.privacy')}
+    </a>
+  )
+
   // Nombre de lo que se ve: la opcion marcada del menu, el titulo del nivel o el de la web
   const nombreVista = (() => {
     if (vista.modo === 'video') return appActiva === null ? t(`videos.v${videoActivo}`) : t(`apps.${SLUGS_APPS.en[appActiva]}`)
@@ -799,7 +820,7 @@ export default function App() {
           } as CSSProperties
         }
         className={[
-          'absolute bottom-[44px] left-0 top-[66px] z-10 flex w-[70px] flex-col overflow-hidden sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:max-w-[300px] sm:pl-3 sm:pr-1',
+          'absolute bottom-[58px] left-0 top-[66px] z-10 flex w-[70px] flex-col overflow-hidden sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:max-w-[300px] sm:pl-3 sm:pr-1',
           pantallaCompleta ? 'hidden' : ''
         ].join(' ')}
       >
@@ -882,7 +903,7 @@ export default function App() {
         className={
           pantallaCompleta
             ? 'fixed inset-0 z-40 bg-fondo'
-            : 'absolute bottom-[48px] left-[70px] right-0 top-[58px] m-auto aspect-[720/1606] h-[min(calc(100dvh-106px),calc((100vw-70px)*2.2306))] sm:bottom-0 sm:left-[220px] sm:top-0 sm:mx-auto sm:my-0 sm:h-dvh'
+            : 'absolute bottom-[62px] left-[70px] right-0 top-[58px] m-auto aspect-[720/1606] h-[min(calc(100dvh-120px),calc((100vw-70px)*2.2306))] sm:bottom-0 sm:left-[220px] sm:top-0 sm:mx-auto sm:my-0 sm:h-dvh'
         }
       >
         {!enVideo && (
@@ -916,6 +937,19 @@ export default function App() {
           }}
           className="h-full w-full object-contain"
         />
+        )}
+
+        {/* 09-12-2026 TAREA 0041: arriba del todo, PARA ELIMINAR TU CUENTA, ESCRIBE A @AP3CAPP EN TELEGRAM (abre el Telegram) */}
+        {/* 09-12 el administrador: en el movil, letra de 13 px (a 360 px de ancho, en ingles, con 15 px ocupaba 3 lineas) */}
+        {enVideo && appActiva === null && videoActivo === ELIMINAR_CUENTA && (
+          <a
+            href="https://t.me/ap3cApp"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="absolute inset-x-0 top-0 z-30 block border-y-[3px] border-[#0d3f6e] bg-[#fecd07] px-3 py-2 text-center font-mono text-[0.8125rem] font-bold uppercase leading-tight tracking-[0.04em] text-[#0d3f6e] sm:text-lg"
+          >
+            {t('eliminar.aviso')}
+          </a>
         )}
 
         {enVideo && !animacionLista && (
@@ -1179,6 +1213,9 @@ export default function App() {
           {`©${new Date().getFullYear()}`}
           <span className="ml-1.5 text-[0.5rem] sm:text-xs">{t('footer.rights')}</span>
         </span>
+        {/* 09-12-2026 TAREA 0041 el administrador: la politica de privacidad, a mano desde todas las paginas (Google Play).
+            09-12 el administrador: en el movil, la franja de abajo pasa de 48 a 62 px para que quepa (el menu, de 44 a 58) */}
+        {enlacePrivacidad('')}
       </footer>
 
       <p

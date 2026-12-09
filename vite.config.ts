@@ -17,7 +17,7 @@ type Idioma = (typeof IDIOMAS)[number]
 const RAIZ = process.cwd()
 const TABLA = JSON.parse(
   readFileSync(join(RAIZ, 'src', 'slugs.json'), 'utf8')
-) as { principal: Record<Idioma, string[]>; apps: Record<Idioma, string[]> }
+) as { principal: Record<Idioma, string[]>; apps: Record<Idioma, string[]>; alias: Record<Idioma, Record<string, string>> }
 const SLUGS = TABLA.principal
 const SLUGS_APPS = TABLA.apps
 const APPS = SLUGS.en.indexOf('apps')
@@ -29,6 +29,7 @@ function leerDiccionario(idioma: Idioma) {
     hero: { title: string }
     videos: Record<string, string>
     apps: Record<string, string>
+    eliminar?: { aviso: string }
   }
 }
 
@@ -75,7 +76,16 @@ function paginaDe(plantilla: string, idioma: Idioma, indice: number, sub: number
     `<link rel="alternate" hreflang="x-default" href="${DOMINIO}/en/${SLUGS.en[indice]}${sub === null ? '' : `/${SLUGS_APPS.en[sub]}`}" />`
   ].join('\n    ')
 
-  return html.replace(/<\/head>/i, `  ${alternas}\n  </head>`)
+  html = html.replace(/<\/head>/i, `  ${alternas}\n  </head>`)
+
+  // 09-12-2026 TAREA 0041: ELIMINAR CUENTA lleva su aviso (como pedir el borrado sin la app) dentro de la pagina,
+  // para que lo lea quien entre sin ejecutar nada (Google Play)
+  const aviso = sub === null && SLUGS.en[indice] === 'delete-account' ? dic.eliminar?.aviso : undefined
+  if (!aviso) return html
+  const cuerpo =
+    `<main style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${escapar(nombre)}</h1>` +
+    `<p><a href="https://t.me/ap3cApp">${escapar(aviso)}</a></p></main>`
+  return html.replace(/<div id="root"><\/div>/i, `<div id="root">${cuerpo}</div>`)
 }
 
 // ---- 19-11-2026 WEB = GUIA: cada pagina de la guia (public/guia-web/<idioma>.json) tiene su propia
@@ -259,6 +269,16 @@ function prerenderizar(): Plugin {
         const otra = guias[idioma === 'es' ? 'en' : 'es']
         for (const ruta of guias[idioma].rutas) {
           const carpeta = ruta.s === '' ? join(salida, idioma) : join(salida, idioma, ruta.s)
+          mkdirSync(carpeta, { recursive: true })
+          writeFileSync(join(carpeta, 'index.html'), paginaGuia(plantilla, idioma, guias[idioma], otra, ruta), 'utf8')
+          deGuia++
+        }
+        // 09-12-2026 TAREA 0041: las direcciones fijas (/es/privacidad, /en/privacy y las viejas de 12.1 con 13 botones) con la pagina de la guia a la
+        // que llevan (slugs.json, «alias»); su canonical es esa pagina
+        for (const [alias, destino] of Object.entries(TABLA.alias[idioma])) {
+          const ruta = guias[idioma].rutas.find((r) => r.s === destino)
+          if (!ruta) throw new Error(`alias ${idioma}/${alias}: no existe la pagina ${destino}`)
+          const carpeta = join(salida, idioma, alias)
           mkdirSync(carpeta, { recursive: true })
           writeFileSync(join(carpeta, 'index.html'), paginaGuia(plantilla, idioma, guias[idioma], otra, ruta), 'utf8')
           deGuia++

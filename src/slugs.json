@@ -29,6 +29,18 @@
       "eliminar-cuenta"
     ]
   },
+  "alias": {
+    "en": {
+      "privacy": "11-5-text-of-the-privacy-policy",
+      "12-1-the-13-settings-buttons": "12-1-the-14-settings-buttons",
+      "12-1-the-13-settings-buttons-2": "12-1-the-14-settings-buttons-2"
+    },
+    "es": {
+      "privacidad": "11-5-texto-de-la-privacidad",
+      "12-1-los-13-botones-de-ajustes": "12-1-los-14-botones-de-ajustes",
+      "12-1-los-13-botones-de-ajustes-2": "12-1-los-14-botones-de-ajustes-2"
+    }
+  },
   "apps": {
     "en": [
       "love-and-friends",
