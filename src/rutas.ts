@@ -62,8 +62,8 @@ export function leerRutaGuia(camino: string): RutaGuia | null {
   const [idioma, slug] = partes
   if (!esIdiomaValido(idioma)) return null
   // 09-12-2026 TAREA 0041: direcciones fijas (las que pide Google Play) que abren una pagina de la guia:
-  // /es/privacidad y /en/privacy abren 11.5 TEXTO DE LA PRIVACIDAD; y las de 12.1 con 13 botones siguen
-  // valiendo y abren la de 14 (slugs.json, «alias»)
+  // /es/privacidad y /en/privacy abren 11.5 TEXTO DE LA PRIVACIDAD; y las de 12.1 con 13 y 14 botones
+  // siguen valiendo y abren la de 15 (slugs.json, «alias»; 10-12-2026 TAREA 0043)
   const s = slug ?? ''
   const tabla = ALIAS[idioma]
   return { idioma, slug: Object.prototype.hasOwnProperty.call(tabla, s) ? tabla[s] : s }
