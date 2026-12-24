@@ -44,12 +44,14 @@ function ponerMeta(html: string, atributo: string, clave: string, valor: string)
   return html.replace(patron, `<meta ${atributo}="${clave}" content="${escapar(valor)}" />`)
 }
 
+// Las direcciones acaban en «/», como en src/rutas.ts: cada pagina es una carpeta y sin ella GitHub Pages redirige
+const caminoVideo = (idioma: Idioma, indice: number, sub: number | null = null) =>
+  `/${idioma}/${SLUGS[idioma][indice]}/${sub === null ? '' : `${SLUGS_APPS[idioma][sub]}/`}`
+
 function paginaDe(plantilla: string, idioma: Idioma, indice: number, sub: number | null = null) {
   const dic = leerDiccionario(idioma)
   const alterno: Idioma = idioma === 'es' ? 'en' : 'es'
-  const cola = sub === null ? '' : `/${SLUGS_APPS[idioma][sub]}`
-  const camino = `/${idioma}/${SLUGS[idioma][indice]}${cola}`
-  const url = `${DOMINIO}${camino}`
+  const url = `${DOMINIO}${caminoVideo(idioma, indice, sub)}`
   // La clave del diccionario es el propio slug, asi el orden lo manda slugs.json
   const nombre = sub === null ? dic.videos[`v${indice}`] : dic.apps[SLUGS_APPS[idioma][sub]]
   const titulo = `${nombre} | ${dic.hero.title}`
@@ -72,8 +74,8 @@ function paginaDe(plantilla: string, idioma: Idioma, indice: number, sub: number
   // hreflang: le dice al buscador que estas dos paginas son la misma en dos idiomas
   const alternas = [
     `<link rel="alternate" hreflang="${idioma}" href="${url}" />`,
-    `<link rel="alternate" hreflang="${alterno}" href="${DOMINIO}/${alterno}/${SLUGS[alterno][indice]}${sub === null ? '' : `/${SLUGS_APPS[alterno][sub]}`}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${DOMINIO}/en/${SLUGS.en[indice]}${sub === null ? '' : `/${SLUGS_APPS.en[sub]}`}" />`
+    `<link rel="alternate" hreflang="${alterno}" href="${DOMINIO}${caminoVideo(alterno, indice, sub)}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${DOMINIO}${caminoVideo('en', indice, sub)}" />`
   ].join('\n    ')
 
   html = html.replace(/<\/head>/i, `  ${alternas}\n  </head>`)
@@ -88,7 +90,7 @@ function paginaDe(plantilla: string, idioma: Idioma, indice: number, sub: number
   return html.replace(/<div id="root"><\/div>/i, `<div id="root">${cuerpo}</div>`)
 }
 
-// ---- 19-11-2026 WEB = GUIA: cada pagina de la guia (public/guia-web/<idioma>.json) tiene su propia
+// ---- 19-11-2026 WEB = GUIA: cada pagina de la guia (public/guia-web/guia-<idioma>.json) tiene su propia
 // carpeta dist/<idioma>/<slug>/index.html con su titulo, su descripcion, su canonical, su hreflang (la misma
 // pagina en el otro idioma: misma numeracion) y el texto de la pagina dentro de #root, para que el buscador lo
 // lea sin ejecutar nada (React lo sustituye al arrancar). /idioma sola es la portada
@@ -108,22 +110,24 @@ type RutaG = { s: string; p: number; v: number }
 type GuiaG = { paginas: PaginaG[]; rutas: RutaG[]; corto: string[] }
 
 function leerGuia(idioma: Idioma) {
-  return JSON.parse(readFileSync(join(RAIZ, 'public', 'guia-web', `${idioma}.json`), 'utf8')) as GuiaG
+  return JSON.parse(readFileSync(join(RAIZ, 'public', 'guia-web', `guia-${idioma}.json`), 'utf8')) as GuiaG
 }
 
-const caminoGuia = (idioma: Idioma, slug: string) => (slug === '' ? `/${idioma}` : `/${idioma}/${slug}`)
+const caminoGuia = (idioma: Idioma, slug: string) => (slug === '' ? `/${idioma}/` : `/${idioma}/${slug}/`)
 
-// La misma pagina en el otro idioma (igual que App.tsx, equivalente): misma numeracion y la misma posicion
+// Lo que tienen en comun las direcciones de una pagina en los dos idiomas (igual que App.tsx): su numeracion (7-5-2) o, en las que no
+// llevan numero, si es del indice, que razon es o la contraportada
+const claveSlug = (s: string) =>
+  /^\d+(-\d+)*/.exec(s)?.[0] ??
+  (/^(indice|index)(-\d+)?$/.test(s) ? 'indice' : /^(contraportada|back-cover)$/.test(s) ? 'contraportada' : null) ??
+  /^(?:razon|reason)(-\d+)/.exec(s)?.[1] ??
+  null
+
+// La misma pagina en el otro idioma (igual que App.tsx, equivalente): la misma clave y la misma posicion
 function equivalenteGuia(slug: string, antes: GuiaG, despues: GuiaG) {
-  if (slug === '') return ''
-  const num = (s: string) => /^\d+(-\d+)*/.exec(s)?.[0] ?? null
-  const n = num(slug)
-  if (n === null) {
-    // sin numero: la contraportada
-    const i = antes.rutas.findIndex((r) => r.s === slug)
-    return i === antes.rutas.length - 1 || /^(contraportada|back-cover)$/.test(slug) ? despues.rutas[despues.rutas.length - 1].s : ''
-  }
-  const de = (g: GuiaG) => g.rutas.filter((r) => num(r.s) === n)
+  const n = claveSlug(slug)
+  if (n === null) return despues.rutas[0].s
+  const de = (g: GuiaG) => g.rutas.filter((r) => claveSlug(r.s) === n)
   const k = de(antes).findIndex((r) => r.s === slug)
   const lista = de(despues)
   return (lista[Math.max(0, Math.min(k, lista.length - 1))] ?? despues.rutas[0]).s
@@ -217,6 +221,20 @@ function paginaGuia(
   return html.replace(/<div id="root"><\/div>/i, `<div id="root">${cuerpo}</div>`)
 }
 
+// 24-12-2026 TAREA 0008 (webs): las direcciones de la guia en los dos idiomas, dentro del programa (import de
+// 'virtual:rutas-guia'), para que ES y EN sean enlaces a la misma pagina sin bajar la guia entera del otro idioma
+const MODULO_RUTAS = 'virtual:rutas-guia'
+function rutasGuia(): Plugin {
+  return {
+    name: 'ap3c-rutas-guia',
+    resolveId: (id) => (id === MODULO_RUTAS ? `\0${MODULO_RUTAS}` : undefined),
+    load: (id) =>
+      id === `\0${MODULO_RUTAS}`
+        ? `export const RUTAS_GUIA = ${JSON.stringify({ en: leerGuia('en').rutas, es: leerGuia('es').rutas })}`
+        : undefined
+  }
+}
+
 function sitemapDe() {
   const guiaUrls = IDIOMAS.flatMap((idioma) =>
     leerGuia(idioma)
@@ -224,9 +242,12 @@ function sitemapDe() {
       .map((r) => `  <url><loc>${DOMINIO}${caminoGuia(idioma, r.s)}</loc></url>`)
   )
   const urls = IDIOMAS.flatMap((idioma) => [
-    ...SLUGS[idioma].map((slug: string) => `  <url><loc>${DOMINIO}/${idioma}/${slug}</loc></url>`),
+    // /apps/ abre su primera app: esa direccion ya va en la lista de las apps
+    ...SLUGS[idioma].flatMap((_, indice) =>
+      indice === APPS ? [] : [`  <url><loc>${DOMINIO}${caminoVideo(idioma, indice)}</loc></url>`]
+    ),
     ...SLUGS_APPS[idioma].map(
-      (slug: string) => `  <url><loc>${DOMINIO}/${idioma}/${SLUGS[idioma][APPS]}/${slug}</loc></url>`
+      (_, sub) => `  <url><loc>${DOMINIO}${caminoVideo(idioma, APPS, sub)}</loc></url>`
     )
   ])
   urls.unshift(...guiaUrls)
@@ -249,7 +270,7 @@ function prerenderizar(): Plugin {
         SLUGS[idioma].forEach((slug: string, indice: number) => {
           const carpeta = join(salida, idioma, slug)
           mkdirSync(carpeta, { recursive: true })
-          writeFileSync(join(carpeta, 'index.html'), paginaDe(plantilla, idioma, indice), 'utf8')
+          writeFileSync(join(carpeta, 'index.html'), paginaDe(plantilla, idioma, indice, indice === APPS ? 0 : null), 'utf8')
           generadas++
         })
 
@@ -290,7 +311,7 @@ function prerenderizar(): Plugin {
         raiz,
         plantilla.replace(
           /<link\s+rel="canonical"[\s\S]*?\/?>/i,
-          `<link rel="canonical" href="${DOMINIO}/en" />`
+          `<link rel="canonical" href="${DOMINIO}/en/" />`
         ),
         'utf8'
       )
@@ -307,7 +328,7 @@ function prerenderizar(): Plugin {
 export default defineConfig({
   // Dominio propio: el sitio se sirve desde la raiz, no desde /ap3c/
   base: '/',
-  plugins: [react(), tailwindcss(), prerenderizar()],
+  plugins: [react(), tailwindcss(), rutasGuia(), prerenderizar()],
   build: {
     outDir: 'dist',
     sourcemap: false

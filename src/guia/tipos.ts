@@ -58,6 +58,7 @@ export type Pagina = {
   cap: number
   etiq: string
   slug: string
+  w?: number // ancho del contenido en las coordenadas de la guia; sin el, 766
   menu: Menu | null
   el: Elemento[]
   am?: Record<string, Elemento[]> // 23-11: por variante v >= 300, la fila del indice en amarillo

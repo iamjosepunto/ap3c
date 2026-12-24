@@ -26,11 +26,12 @@ export function esIdiomaValido(valor: string): valor is SupportedLanguage {
   return (IDIOMAS as readonly string[]).includes(valor)
 }
 
-// Camino del navegador. Con sub se compone la ruta anidada /idioma/apps/nombre
+// Camino del navegador. Con sub se compone la ruta anidada /idioma/apps/nombre/. Acaba en «/» porque cada pagina
+// es una carpeta: sin ella, GitHub Pages redirige a la direccion con «/»
 export function rutaDe(idioma: string, indice: number, sub: number | null = null) {
   const lang = esIdiomaValido(idioma) ? idioma : 'en'
-  const base = `/${lang}/${SLUGS[lang][indice]}`
-  return sub === null ? base : `${base}/${SLUGS_APPS[lang][sub]}`
+  const base = `/${lang}/${SLUGS[lang][indice]}/`
+  return sub === null ? base : `${base}${SLUGS_APPS[lang][sub]}/`
 }
 
 // Interpreta el camino actual; null si no corresponde a nada conocido
@@ -71,5 +72,5 @@ export function leerRutaGuia(camino: string): RutaGuia | null {
 
 export function rutaGuia(idioma: string, slug: string) {
   const lang = esIdiomaValido(idioma) ? idioma : 'en'
-  return slug === '' ? `/${lang}` : `/${lang}/${slug}`
+  return slug === '' ? `/${lang}/` : `/${lang}/${slug}/`
 }

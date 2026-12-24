@@ -10,8 +10,10 @@ import LanguageSwitcher from './components/LanguageSwitcher'
 import type { SupportedLanguage } from './i18n'
 import i18next from './i18n'
 import { APPS, SLUGS, SLUGS_APPS, esIdiomaValido, leerRuta, leerRutaGuia, rutaDe, rutaGuia } from './rutas'
+import { enlaceA } from './enlace'
+import { RUTAS_GUIA } from 'virtual:rutas-guia'
 import GuiaPagina from './guia/GuiaPagina'
-import type { Destino as DestinoGuia, Guia, Pagina } from './guia/tipos'
+import type { Destino as DestinoGuia, Guia, Pagina, Ruta } from './guia/tipos'
 
 const VELOCIDADES = [1, 1.5, 2, 3, 4]
 
@@ -193,15 +195,19 @@ function slugDe(g: Guia, p: number, v: number) {
   return g.rutas.find((r) => r.p === p && r.v === v)?.s ?? g.rutas.find((r) => r.p === p)?.s ?? ''
 }
 
-// La misma pagina en el otro idioma: misma numeracion (7-5-2...) y, si hay varias, la misma posicion
-function equivalente(slug: string, antes: Guia, despues: Guia) {
-  if (slug === '') return despues.rutas[0]
-  const num = (s: string) => /^\d+(-\d+)*/.exec(s)?.[0] ?? null
-  const n = num(slug)
-  // sin numero: la contraportada va a la contraportada del otro idioma (como su hreflang); si no, la portada
-  if (n === null)
-    return antes.rutas[antes.rutas.length - 1].s === slug ? despues.rutas[despues.rutas.length - 1] : despues.rutas[0]
-  const de = (g: Guia) => g.rutas.filter((r) => num(r.s) === n)
+// Lo que tienen en comun las direcciones de una pagina en los dos idiomas: su numeracion (7-5-2) o, en las que no
+// llevan numero, si es del indice, que razon es o la contraportada
+const claveSlug = (s: string) =>
+  /^\d+(-\d+)*/.exec(s)?.[0] ??
+  (/^(indice|index)(-\d+)?$/.test(s) ? 'indice' : /^(contraportada|back-cover)$/.test(s) ? 'contraportada' : null) ??
+  /^(?:razon|reason)(-\d+)/.exec(s)?.[1] ??
+  null
+
+// La misma pagina en el otro idioma: la misma clave y, si hay varias, la misma posicion
+function equivalente(slug: string, antes: { rutas: Ruta[] }, despues: { rutas: Ruta[] }) {
+  const n = claveSlug(slug)
+  if (n === null) return despues.rutas[0]
+  const de = (g: { rutas: Ruta[] }) => g.rutas.filter((r) => claveSlug(r.s) === n)
   const k = de(antes).findIndex((r) => r.s === slug)
   const lista = de(despues)
   return lista[Math.max(0, Math.min(k, lista.length - 1))] ?? despues.rutas[0]
@@ -258,7 +264,7 @@ export default function App() {
   useEffect(() => {
     if (guias[language]) return
     let vivo = true
-    fetch(`/guia-web/${language}.json`)
+    fetch(`/guia-web/guia-${language}.json`)
       .then((r) => r.json() as Promise<Guia>)
       .then((g) => {
         if (vivo) setGuias((a) => ({ ...a, [language]: g }))
@@ -585,6 +591,30 @@ export default function App() {
     window.open(d.url, '_blank', 'noopener,noreferrer')
   }
 
+  // 24-12-2026 TAREA 0008 (webs): lo que lleva a otra pagina es un enlace de verdad, con su direccion
+  const caminoDe = (p: number, v = 0) => rutaGuia(language, guia ? slugDe(guia, p, v) : '')
+  const enlacePagina = (p: number, v = 0) => enlaceA(caminoDe(p, v), () => irAPagina(p, v))
+
+  // Los mismos destinos que ir(): las webs de fuera se abren aparte
+  const enlaceDestino = (d: DestinoGuia) => {
+    if (d.p) return enlacePagina(d.p, d.v ?? 0)
+    const url = d.url ?? ''
+    if (url.startsWith('https://ap3c.app/')) {
+      const camino = new URL(url).pathname
+      const r = leerRuta(camino)
+      return enlaceA(r ? rutaDe(language, r.indice, r.indice === APPS ? (r.sub ?? 0) : r.sub) : rutaGuia(language, leerRutaGuia(camino)?.slug ?? ''), () => ir(d))
+    }
+    return { href: url, target: '_blank', rel: 'noopener noreferrer' }
+  }
+
+  // Direccion de lo que se ve, en cada idioma: a donde llevan ES y EN
+  const caminoEn = (idioma: SupportedLanguage) => {
+    if (vista.modo === 'video') return rutaDe(idioma, vista.indice, vista.sub)
+    const slug = slugPendiente ?? (guia ? slugDe(guia, vista.p, vista.v) : '')
+    if (idioma === language) return rutaGuia(idioma, slug)
+    return rutaGuia(idioma, equivalente(slug, { rutas: RUTAS_GUIA[language] }, { rutas: RUTAS_GUIA[idioma] }).s)
+  }
+
   // Atras y adelante del navegador
   useEffect(() => {
     const alNavegar = () => {
@@ -655,7 +685,8 @@ export default function App() {
   // general): los catorce capitulos y, al final, el menu extra GUIA APP PLACE. Niveles de dentro: << VOLVER, el
   // titulo del nivel si lo lleva y sus opciones (la de la pagina, marcada); bajo la marcada, si ocupa varias
   // paginas, sus paginas numeradas
-  type Boton = { t: string; activo: boolean; accion: () => void; paginas?: { n: number; activo: boolean; accion: () => void }[] }
+  type Enlace = ReturnType<typeof enlaceDestino>
+  type Boton = { t: string; activo: boolean; enlace: Enlace; paginas?: { n: number; activo: boolean; enlace: Enlace }[] }
   const botones: Boton[] = []
   let nivel1 = false
   if (guia && paginaMenu) {
@@ -666,7 +697,7 @@ export default function App() {
       botones.push({
         t: t('guia.portada'),
         activo: vista.modo === 'guia' && paginaMenu.p === guia.especiales['01_portada'],
-        accion: () => irAPagina(guia.especiales['01_portada'])
+        enlace: enlacePagina(guia.especiales['01_portada'])
       })
       guia.corto.forEach((c, i) =>
         // 04-12 TAREA 0033: la SECCION 1 (CÓMO USAR ESTA GUÍA) no va en la web: su nombre llega vacio y no se pinta
@@ -674,12 +705,12 @@ export default function App() {
           t: i === 0 ? c : `${i} ${c}`, // 04-12 TAREA 0033: como la guia: ÍNDICE sin numero y las secciones con su numero (la 1 no va en la web)
           // 23-11 el administrador: al llegar con VOLVER, en amarillo el boton del que vienes (variante 200 + capitulo)
           activo: vista.modo === 'guia' && (vista.v >= 200 ? vista.v - 200 === i : paginaMenu.cap === i),
-          accion: () => irAPagina(guia.inicio[i])
+          enlace: enlacePagina(guia.inicio[i])
         })
       )
     } else {
-      botones.push({ t: `<< ${t('apps.volver')}`, activo: false, accion: () => irAPagina(m.volver.p ?? 0, m.volver.v ?? 0) })
-      if (!m.sinTitulo) botones.push({ t: m.titulo, activo: false, accion: () => irAPagina(m.tituloPag) })
+      botones.push({ t: `<< ${t('apps.volver')}`, activo: false, enlace: enlacePagina(m.volver.p ?? 0, m.volver.v ?? 0) })
+      if (!m.sinTitulo) botones.push({ t: m.titulo, activo: false, enlace: enlacePagina(m.tituloPag) })
       const pv = vista.modo === 'guia' ? vista : null
       m.items.forEach((it, idx) => {
         // En un video, la opcion marcada es la de la pagina desde la que se abrio; al llegar con VOLVER (23-11), el
@@ -699,10 +730,10 @@ export default function App() {
         botones.push({
           t: it.t,
           activo,
-          accion: () => (it.to.p ? irAPagina(it.to.p, it.to.v ?? 0) : ir(it.to)), // 04-12 TAREA 0033: o el video (url)
+          enlace: enlaceDestino(it.to), // 04-12 TAREA 0033: o el video (url)
           paginas:
             activo && it.pags.length > 1
-              ? it.pags.map((p, k) => ({ n: k + 1, activo: pv?.p === p, accion: () => irAPagina(p) }))
+              ? it.pags.map((p, k) => ({ n: k + 1, activo: pv?.p === p, enlace: enlacePagina(p) }))
               : undefined
         })
       })
@@ -723,41 +754,58 @@ export default function App() {
   const creciendo = botones.length >= 9
 
   // 19-11 21:53 el administrador: el menu nunca se desplaza. Si sus botones no caben, la letra baja de 4 en 4 %
-  // hasta que caben todos; el menu conserva el ancho que tenia con la letra normal
+  // hasta que caben todos. 24-12-2026 TAREA 0008 (webs), el administrador: los botones, del ancho necesario: en PC
+  // el menu mide lo que su linea mas larga, tambien con la letra reducida o con nombres partidos en dos lineas
   const firmaMenu = `${language}|${botones.map((b) => b.t + (b.paginas?.length ?? '')).join('#')}`
-  const [ajusteMenu, setAjusteMenu] = useState<{ firma: string; esc: number; ancho: number }>({ firma: '', esc: 1, ancho: 0 })
+  const [ajusteMenu, setAjusteMenu] = useState<{ firma: string; esc: number; ancho: number | null }>({ firma: '', esc: 1, ancho: null })
   const [tamVentana, setTamVentana] = useState(0)
   useEffect(() => {
     const cambio = () => setTamVentana((n) => n + 1)
     window.addEventListener('resize', cambio)
+    void document.fonts.ready.then(cambio) // con la letra de verdad ya cargada, se vuelve a medir
     return () => window.removeEventListener('resize', cambio)
   }, [])
   useLayoutEffect(() => {
     const n = menu.current
     if (!n) return
-    const clave = `${firmaMenu}|${tamVentana}`
+    const clave = `${firmaMenu}|${tamVentana}|${esEscritorio}`
     if (ajusteMenu.firma !== clave) {
       // menu nuevo o ventana nueva: se vuelve a medir con la letra normal
-      if (ajusteMenu.esc !== 1 || ajusteMenu.firma !== clave) setAjusteMenu({ firma: clave, esc: 1, ancho: 0 })
+      if (ajusteMenu.esc !== 1 || ajusteMenu.firma !== clave) setAjusteMenu({ firma: clave, esc: 1, ancho: null })
       return
     }
     if (n.scrollHeight > n.clientHeight + 1 && ajusteMenu.esc > 0.4) {
-      const ancho = ajusteMenu.esc === 1 ? n.getBoundingClientRect().width : ajusteMenu.ancho
-      setAjusteMenu({ firma: clave, esc: Math.round((ajusteMenu.esc - 0.04) * 100) / 100, ancho })
+      setAjusteMenu({ firma: clave, esc: Math.round((ajusteMenu.esc - 0.04) * 100) / 100, ancho: null })
+      return
     }
+    if (!esEscritorio || ajusteMenu.ancho !== null) return
+    // la linea mas larga de todos los botones, mas el margen que llevan a la derecha
+    const boton = n.querySelector('a')
+    if (!boton) return
+    const caja = boton.getBoundingClientRect().left + parseFloat(getComputedStyle(boton).borderLeftWidth) + parseFloat(getComputedStyle(boton).paddingLeft)
+    const textos = document.createTreeWalker(n, NodeFilter.SHOW_TEXT)
+    const linea = document.createRange()
+    let fin = 0
+    while (textos.nextNode()) {
+      linea.selectNodeContents(textos.currentNode)
+      // los botones sueltos del final (PDF, Telegram): por su ancho, que el de Telegram va centrado
+      const suelto = textos.currentNode.parentElement?.closest('a')?.parentElement === n
+      for (const r of linea.getClientRects()) fin = Math.max(fin, suelto ? caja + r.width : r.right)
+    }
+    if (fin === 0) return
+    const margen = parseFloat(getComputedStyle(boton).paddingRight) + parseFloat(getComputedStyle(n).paddingRight)
+    setAjusteMenu({ ...ajusteMenu, ancho: Math.ceil(fin - n.getBoundingClientRect().left + margen) })
   })
 
   // 09-12-2026 TAREA 0041: enlace del pie a la politica de privacidad (/es/privacidad, /en/privacy: la guia 11.5)
+  const caminoPrivacidad = rutaGuia(language, t('footer.privacySlug'))
+  const slugPrivacidad = leerRutaGuia(caminoPrivacidad)?.slug
+  const rutaPrivacidad = guia?.rutas.find((y) => y.s === slugPrivacidad)
   const enlacePrivacidad = (clase: string) => (
     <a
-      href={rutaGuia(language, t('footer.privacySlug'))}
-      onClick={(e) => {
-        const g = leerRutaGuia(rutaGuia(language, t('footer.privacySlug')))
-        const x = g && guia ? guia.rutas.find((y) => y.s === g.slug) : undefined
-        if (!x) return
-        e.preventDefault()
-        irAPagina(x.p, x.v)
-      }}
+      {...(rutaPrivacidad
+        ? enlaceA(caminoPrivacidad, () => irAPagina(rutaPrivacidad.p, rutaPrivacidad.v))
+        : { href: caminoPrivacidad })}
       className={['whitespace-nowrap text-crema/80 underline underline-offset-2 transition-colors hover:text-crema', clase].join(' ')}
     >
       {t('footer.privacy')}
@@ -815,7 +863,7 @@ export default function App() {
         style={
           {
             ...(esEscritorio && !pantallaCompleta ? { left: borde.izq } : {}),
-            ...(ajusteMenu.esc < 1 ? { width: ajusteMenu.ancho } : {}),
+            ...(esEscritorio && ajusteMenu.ancho !== null ? { width: ajusteMenu.ancho } : {}),
             '--esc': ajusteMenu.esc
           } as CSSProperties
         }
@@ -826,19 +874,18 @@ export default function App() {
       >
         {botones.map((b, i) => (
           <div key={`${i}-${b.t}`} className={['flex flex-col', creciendo ? 'flex-1' : 'flex-none min-h-[calc(100%/12)]'].join(' ')}>
-            <button
-              type="button"
-              onClick={b.accion}
+            <a
+              {...b.enlace}
               aria-current={b.activo ? 'true' : undefined}
               className={[
                 claseBoton(b.activo, true, i === botones.length - 1 && !nivel1 && !b.paginas),
-                '' /* 20-11 09:49: «<< VOLVER» a la izquierda, alineado con los numeros del menu (mismo margen) */
+                'select-none' /* 20-11 09:49: «<< VOLVER» a la izquierda, alineado con los numeros del menu (mismo margen) */
               ].join(' ')}
             >
               {b.t.startsWith('<<') ? (
                 // 19-11 23:42 el administrador: «<< VOLVER» como en la guia: amarillo calido (255,222,80), trazo
                 // grueso y «VOLVER» mas grande que «<<» y que los demas botones (letra 4 frente a 3)
-                // En PC el boton guarda el ancho de «<< VOLVER» con la letra normal (el menu no cambia de ancho) y encima
+                // En PC el boton guarda el ancho de «<< VOLVER» con la letra del menu y encima
                 // va el de la guia, con las letras un poco mas juntas, como en la guia, para que quepa
                 <span className="relative sm:inline-block">
                   <span aria-hidden="true" className="invisible hidden sm:inline">{b.t}</span>
@@ -851,22 +898,21 @@ export default function App() {
                   {soloNumero ? numCorto(b.t) : conGuiones(b.t)}
                 </span>
               )}
-            </button>
+            </a>
             {b.paginas && (
               <span className="flex flex-wrap gap-1 border-l-[3px] border-l-transparent px-1.5 py-1 sm:px-3">
                 {b.paginas.map((q) => (
-                  <button
+                  <a
                     key={q.n}
-                    type="button"
-                    onClick={q.accion}
+                    {...q.enlace}
                     aria-current={q.activo ? 'true' : undefined}
                     className={[
-                      'min-w-[1.6rem] cursor-pointer rounded-sm border border-crema/60 px-1 py-0.5 text-center font-mono text-[length:calc(0.66rem*var(--esc,1))] sm:min-w-[2.2rem] sm:text-[length:calc(0.95rem*var(--esc,1))]',
+                      'min-w-[1.6rem] cursor-pointer select-none rounded-sm border border-crema/60 px-1 py-0.5 text-center font-mono text-[length:calc(0.66rem*var(--esc,1))] sm:min-w-[2.2rem] sm:text-[length:calc(0.95rem*var(--esc,1))]',
                       q.activo ? 'bg-accent text-deep' : 'text-crema hover:bg-line/40'
                     ].join(' ')}
                   >
                     {q.n}
-                  </button>
+                  </a>
                 ))}
               </span>
             )}
@@ -903,13 +949,16 @@ export default function App() {
         className={
           pantallaCompleta
             ? 'fixed inset-0 z-40 bg-fondo'
+            : !enVideo
+              ? // en el movil, la pagina de la guia llega de lado a lado
+                'absolute bottom-[62px] left-[70px] right-0 top-[58px] sm:bottom-0 sm:left-[220px] sm:right-0 sm:top-0 sm:mx-auto sm:my-0 sm:aspect-[720/1606] sm:h-dvh'
             : 'absolute bottom-[62px] left-[70px] right-0 top-[58px] m-auto aspect-[720/1606] h-[min(calc(100dvh-120px),calc((100vw-70px)*2.2306))] sm:bottom-0 sm:left-[220px] sm:top-0 sm:mx-auto sm:my-0 sm:h-dvh'
         }
       >
         {!enVideo && (
           <div ref={zonaGuia} className="h-full w-full overflow-hidden">
             {paginaVista && slugPendiente === null ? (
-              <GuiaPagina pagina={paginaVista as Pagina} ir={ir} titulo={nombreVista} v={vista.modo === 'guia' ? vista.v : 0} />
+              <GuiaPagina pagina={paginaVista as Pagina} enlaceDe={enlaceDestino} titulo={nombreVista} v={vista.modo === 'guia' ? vista.v : 0} />
             ) : (
               <div role="status" aria-live="polite" className="flex h-full items-center justify-center gap-[18px]">
                 <span aria-hidden="true" className="size-[30px] animate-spin rounded-full border-[3px] border-line border-t-accent" />
@@ -1104,13 +1153,8 @@ export default function App() {
 
       {/* 19-11 21:24 el administrador: el logo lleva a la portada del idioma que se ve (antes no habia como volver) */}
       <a
-        href={`/${language}`}
+        {...(guia ? enlacePagina(guia.especiales['01_portada']) : { href: rutaGuia(language, '') })}
         aria-label={t('meta.title')}
-        onClick={(e) => {
-          if (!guia) return
-          e.preventDefault()
-          irAPagina(guia.especiales['01_portada'])
-        }}
       >
         <img
           ref={logoCabecera}
@@ -1186,7 +1230,7 @@ export default function App() {
       )}
 
       <header style={esEscritorio && !pantallaCompleta ? { left: borde.der } : undefined} className="absolute right-1 top-3 z-20 sm:right-auto sm:top-4">
-        <LanguageSwitcher />
+        <LanguageSwitcher caminoEn={caminoEn} />
       </header>
 
       <footer

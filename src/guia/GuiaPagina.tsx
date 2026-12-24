@@ -1,8 +1,9 @@
-// UBICACION: src/guia/GuiaPagina.tsx
+﻿// UBICACION: src/guia/GuiaPagina.tsx
 // Pinta una pagina de la guia con el aspecto de la web: lo mismo y en el mismo sitio que en la guia en PDF
 // (textos, recuadros, pantallas de la app con sus señales numeradas, enlaces), pero con los colores y la letra
 // de la web. Todo va en un SVG con las coordenadas de la guia, asi escala a cualquier tamaño sin descolocarse
-import type { Destino, Elemento, Pagina, Rgb } from './tipos'
+import type { AnchorHTMLAttributes } from 'react'
+import type { Destino, Elemento, Enlace, Pagina, Rgb } from './tipos'
 
 // Zona de contenido de la guia (la franja de la izquierda la sustituye el menu de la web)
 export const X_INI = 300
@@ -224,38 +225,46 @@ function altoDe(p: Pagina) {
   return Math.min(2295, fin + 40)
 }
 
+// Nombre de un enlace para el buscador y los lectores de pantalla: el texto de la guia que tiene debajo
+function nombreEnlace(p: Pagina, l: Enlace) {
+  const dentro = (x: number, y: number) => x >= l.x - 4 && x <= l.x + l.w && y >= l.y - 4 && y <= l.y + l.h
+  return p.el
+    .flatMap((e) => ((e.k === 't' || e.k === 'b') && dentro(e.x, e.y) ? [e.k === 'b' && e.ls ? e.ls.join(' ') : e.s] : []))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export default function GuiaPagina({
   pagina,
-  ir,
+  enlaceDe,
   titulo,
   v = 0
 }: {
   pagina: Pagina
-  ir: (d: Destino) => void
+  enlaceDe: (d: Destino) => AnchorHTMLAttributes<Element> & { href: string }
   titulo: string
   v?: number // 23-11: variante (v >= 300: la fila del indice de la seccion de la que vienes, en amarillo)
 }) {
-  const alto = altoDe(pagina)
+  // 24-12-2026: las paginas con ancho propio (w) llenan el hueco entero, de lado a lado (proporcion 720 x 1606)
+  const ancho = pagina.w ?? ANCHO
+  const alto = pagina.w ? Math.max(altoDe(pagina), Math.round((pagina.w * 1606) / 720)) : altoDe(pagina)
   const dorado = cajasDoradas(pagina)
   return (
     <svg
-      viewBox={`${X_INI} 0 ${ANCHO} ${alto}`}
+      viewBox={`${X_INI} 0 ${ancho} ${alto}`}
       // 19-11 21:53 el administrador: sin desplazamiento vertical. La pagina entera cabe en la columna (se escala
       // a lo que quepa, arriba y centrada), sin quitar nada
       width="100%"
       height="100%"
       preserveAspectRatio="xMidYMin meet"
-      role="img"
+      role="group" // lleva enlaces dentro: como «img», los lectores de pantalla no los verian
       aria-label={titulo}
       className="block h-full w-full select-text"
+      style={{ background: 'linear-gradient(#fedb4e, #fed016 45%, #fecd07)' }} // el amarillo de la guia, hasta los bordes
     >
       {/* 06-12 TAREA 0036 el administrador: la pagina con el fondo amarillo de la guia (su degradado: mas claro arriba) */}
       <defs>
-        <linearGradient id="fondoGuia" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fedb4e" />
-          <stop offset="0.45" stopColor="#fed016" />
-          <stop offset="1" stopColor="#fecd07" />
-        </linearGradient>
         {/* 06-12 13:51 TAREA 0036 el administrador: botones en 3D (luz arriba, sombra abajo), encima de su color */}
         <linearGradient id="relieve" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ffffff" stopOpacity={0.4} />
@@ -264,7 +273,6 @@ export default function GuiaPagina({
           <stop offset="1" stopColor="#000000" stopOpacity={0.32} />
         </linearGradient>
       </defs>
-      <rect x={X_INI} y={0} width={ANCHO} height={alto} fill="url(#fondoGuia)" />
       {pagina.el.map((e, i) => (
         <Dibujo key={i} e={e} idx={i} dorado={dorado} />
       ))}
@@ -272,18 +280,18 @@ export default function GuiaPagina({
         <Dibujo key={`am${i}`} e={e} idx={i} dorado={dorado} />
       ))}
       {pagina.ln.map((l, i) => (
-        <rect
-          key={`ln${i}`}
-          x={l.x}
-          y={l.y}
-          width={l.w}
-          height={l.h}
-          fill="transparent"
-          className="cursor-pointer hover:fill-[rgba(243,235,218,0.08)]"
-          onClick={() => ir(l)}
-        >
-          <title>{l.url ?? ''}</title>
-        </rect>
+        <a key={`ln${i}`} {...enlaceDe(l)} aria-label={nombreEnlace(pagina, l) || l.url || titulo}>
+          <rect
+            x={l.x}
+            y={l.y}
+            width={l.w}
+            height={l.h}
+            fill="transparent"
+            className="cursor-pointer hover:fill-[rgba(243,235,218,0.08)]"
+          >
+            <title>{l.url ?? ''}</title>
+          </rect>
+        </a>
       ))}
     </svg>
   )
