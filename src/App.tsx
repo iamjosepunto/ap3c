@@ -165,7 +165,7 @@ function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
   return [
     'flex cursor-pointer items-center rounded-sm px-1.5 py-1 text-left font-mono text-[length:calc(0.66rem*var(--esc,1))] uppercase leading-tight tracking-[0.08em]',
     creciendo ? 'flex-1' : 'flex-none min-h-[calc(100%/12)]',
-    'transition-colors sm:px-3 sm:py-2 sm:text-[length:calc(1.05rem*var(--esc,1))] sm:tracking-[0.14em]',
+    'transition-colors sm:px-3 sm:py-[calc(0.5rem*var(--rel,1))] sm:text-[length:calc(1.05rem*var(--esc,1))] sm:tracking-[0.14em]',
     // Solo linea superior: la inferior de cada boton y la superior del siguiente
     // se sumarian y darian 2 px entre botones y 1 px en los extremos. El ultimo
     // cierra la lista por abajo
@@ -757,7 +757,7 @@ export default function App() {
   // hasta que caben todos. 24-12-2026 TAREA 0008 (webs), el administrador: los botones, del ancho necesario: en PC
   // el menu mide lo que su linea mas larga, tambien con la letra reducida o con nombres partidos en dos lineas
   const firmaMenu = `${language}|${botones.map((b) => b.t + (b.paginas?.length ?? '')).join('#')}`
-  const [ajusteMenu, setAjusteMenu] = useState<{ firma: string; esc: number; ancho: number | null }>({ firma: '', esc: 1, ancho: null })
+  const [ajusteMenu, setAjusteMenu] = useState<{ firma: string; esc: number; rel: number; ancho: number | null }>({ firma: '', esc: 1, rel: 1, ancho: null })
   const [tamVentana, setTamVentana] = useState(0)
   useEffect(() => {
     const cambio = () => setTamVentana((n) => n + 1)
@@ -771,12 +771,21 @@ export default function App() {
     const clave = `${firmaMenu}|${tamVentana}|${esEscritorio}`
     if (ajusteMenu.firma !== clave) {
       // menu nuevo o ventana nueva: se vuelve a medir con la letra normal
-      if (ajusteMenu.esc !== 1 || ajusteMenu.firma !== clave) setAjusteMenu({ firma: clave, esc: 1, ancho: null })
+      if (ajusteMenu.esc !== 1 || ajusteMenu.firma !== clave) setAjusteMenu({ firma: clave, esc: 1, rel: 1, ancho: null })
       return
     }
-    if (n.scrollHeight > n.clientHeight + 1 && ajusteMenu.esc > 0.4) {
-      setAjusteMenu({ firma: clave, esc: Math.round((ajusteMenu.esc - 0.04) * 100) / 100, ancho: null })
-      return
+    // 24-12-2026 TAREA 0011 (webs): en PC, cuando la letra ya ha bajado al 70 %, lo que cede es el aire de los
+    // botones; solo si ni asi caben sigue bajando la letra. Antes el aire no cedia y en ventanas bajas se cortaban
+    if (n.scrollHeight > n.clientHeight + 1) {
+      const { esc, rel } = ajusteMenu
+      if (esEscritorio && esc <= 0.7 && rel > 0) {
+        setAjusteMenu({ firma: clave, esc, rel: Math.max(0, Math.round((rel - 0.1) * 100) / 100), ancho: null })
+        return
+      }
+      if (esc > (esEscritorio ? 0.2 : 0.4)) {
+        setAjusteMenu({ firma: clave, esc: Math.round((esc - 0.04) * 100) / 100, rel, ancho: null })
+        return
+      }
     }
     if (!esEscritorio || ajusteMenu.ancho !== null) return
     // la linea mas larga de todos los botones, mas el margen que llevan a la derecha
@@ -864,7 +873,8 @@ export default function App() {
           {
             ...(esEscritorio && !pantallaCompleta ? { left: borde.izq } : {}),
             ...(esEscritorio && ajusteMenu.ancho !== null ? { width: ajusteMenu.ancho } : {}),
-            '--esc': ajusteMenu.esc
+            '--esc': ajusteMenu.esc,
+            '--rel': ajusteMenu.rel
           } as CSSProperties
         }
         className={[
@@ -949,10 +959,12 @@ export default function App() {
         className={
           pantallaCompleta
             ? 'fixed inset-0 z-40 bg-fondo'
-            : !enVideo
-              ? // en el movil, la pagina de la guia llega de lado a lado
-                'absolute bottom-[62px] left-[70px] right-0 top-[58px] sm:bottom-0 sm:left-[220px] sm:right-0 sm:top-0 sm:mx-auto sm:my-0 sm:aspect-[720/1606] sm:h-dvh'
-            : 'absolute bottom-[62px] left-[70px] right-0 top-[58px] m-auto aspect-[720/1606] h-[min(calc(100dvh-120px),calc((100vw-70px)*2.2306))] sm:bottom-0 sm:left-[220px] sm:top-0 sm:mx-auto sm:my-0 sm:h-dvh'
+            : // en el movil, la pagina de la guia y los videos llegan de lado a lado. 24-12-2026 TAREA 0011 (webs): lo
+              // que el video no llena va en el amarillo de sus bordes, no en el azul oscuro de la web
+              [
+                'absolute bottom-[62px] left-[70px] right-0 top-[58px] sm:bottom-0 sm:left-[220px] sm:right-0 sm:top-0 sm:mx-auto sm:my-0 sm:aspect-[720/1606] sm:h-dvh',
+                enVideo ? 'bg-amarillo' : ''
+              ].join(' ')
         }
       >
         {!enVideo && (
