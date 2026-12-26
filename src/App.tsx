@@ -43,8 +43,7 @@ function portadaDe(idioma: string, indice: number, sub: number | null) {
 // Salvo EMPEZAR, todos los puntos comparten el mismo video de relleno
 const EN_OBRAS = '/video-construccion.mp4'
 
-// Aire entre el borde derecho del video y lo que se apoya en el: el pie y la
-// pildora de estado
+// Aire entre el borde derecho del video y el pie, que se apoya en el
 const SEPARACION = 5
 
 // En escritorio el <nav> lleva 12 px de relleno izquierdo, asi que los botones
@@ -159,6 +158,26 @@ function tocaPresentacion() {
   }
 }
 
+// Puntos de corte de una palabra en espanol: delante de la ultima consonante que precede a cada
+// vocal, sin separar los grupos inseparables (pr, bl, ch, ll...) ni dos vocales, y dejando al
+// menos dos letras a cada lado
+function silabas(palabra: string) {
+  return palabra
+    .replace(
+      /([aeiouáéíóúü])([^aeiouáéíóúü]*?)((?:[pbcgf][rl]|[dt]r|ch|ll|rr|qu|[^aeiouáéíóúü])(?=[aeiouáéíóúü]))/gi,
+      '$1$2\u00ad$3'
+    )
+    .replace(/^(.)\u00ad/, '$1')
+    .replace(/\u00ad(.)$/, '$1')
+}
+
+// Palabras del menu en ingles que no estan en los cortes de la guia
+const CORTES_EN: Record<string, string> = {
+  CONSTRUCTION: 'CON\u00adSTRUC\u00adTION',
+  SCREENSAVER: 'SCREEN\u00adSAVER',
+  COMMISSION: 'COM\u00adMIS\u00adSION'
+}
+
 // Los botones del menu comparten aspecto: se saca aqui para no repetir las clases.
 // Con pocos botones no crecen: conservan el alto de una fila de doce
 function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
@@ -237,18 +256,16 @@ export default function App() {
   const [cajaUtil, setCajaUtil] = useState<{ izq: number; ancho: number } | null>(null)
   const menu = useRef<HTMLElement>(null)
   const [borde, setBorde] = useState({ izq: 0, der: 0, ancho: 0 })
-  const [altoPie, setAltoPie] = useState(0)
   const [esEscritorio, setEsEscritorio] = useState(false)
   const ocultador = useRef<number | null>(null)
   const zonaVideo = useRef<HTMLDivElement>(null)
   const zonaGuia = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const pie = useRef<HTMLElement>(null)
   const arrastre = useRef<{ desdeY: number; desdePos: number } | null>(null)
   const logoIntro = useRef<HTMLImageElement>(null)
   const logoCabecera = useRef<HTMLImageElement>(null)
   const sloganIntro = useRef<HTMLParagraphElement>(null)
-  const sloganCabecera = useRef<HTMLParagraphElement>(null)
+  const sloganCabecera = useRef<HTMLSpanElement>(null)
   const [viaje, setViaje] = useState<string | undefined>(undefined)
   const [viajeSlogan, setViajeSlogan] = useState<string | undefined>(undefined)
   const [enPausa, setEnPausa] = useState(true)
@@ -669,18 +686,6 @@ export default function App() {
     setEnPausa(true)
   }
 
-  // El pie se coloca a la derecha del video y la pildora justo encima: su alto
-  // se mide, no se estima, para que no se solapen al cambiar de idioma o tamano
-  useEffect(() => {
-    const e = pie.current
-    if (!e) return
-    const medir = () => setAltoPie(e.offsetHeight)
-    const observador = new ResizeObserver(medir)
-    observador.observe(e)
-    medir()
-    return () => observador.disconnect()
-  }, [])
-
   // ---- MENU LATERAL: el mismo que la franja de la guia en la pagina que se ve. Nivel 1 (portada e indice
   // general): los catorce capitulos y, al final, el menu extra GUIA APP PLACE. Niveles de dentro: << VOLVER, el
   // titulo del nivel si lo lleva y sus opciones (la de la pagina, marcada); bajo la marcada, si ocupa varias
@@ -748,9 +753,23 @@ export default function App() {
     return (raz ? raz[0] : t.split(' ')[0]) + (k && !raz ? ' ' + k[0] : '')
   }
   // Las palabras largas del menu llevan sus puntos de corte: si no caben, se parten con guion por su silaba
-  const conGuiones = (texto: string) =>
-    // solo en ingles: en espanol Chrome ya parte bien y asi el menu mide exactamente lo mismo que antes
-    guia?.guiones && language === 'en' ? texto.replace(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{6,}/g, (w) => guia.guiones?.[w] ?? w) : texto
+  // en los dos idiomas, porque no todos los navegadores traen el diccionario para partirlas ellos. En espanol
+  // cada palabra larga va en su propia caja: pasa entera a la linea siguiente y solo se parte si no cabe en una
+  const conGuiones = (texto: string): ReactNode => {
+    if (language === 'en')
+      return texto.replace(/[A-Za-z]{6,}/g, (w) => CORTES_EN[w] ?? guia?.guiones?.[w] ?? w)
+    // En PC el menu mide lo que su linea mas larga y no hace falta partir nada
+    if (esEscritorio) return texto
+    return (texto.match(/\s+|[^\s-]+-?|-/g) ?? []).map((trozo, i) =>
+      /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{6,}/.test(trozo) ? (
+        <span key={i} className="inline-block max-w-full">
+          {trozo.replace(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{6,}/g, silabas)}
+        </span>
+      ) : (
+        trozo
+      )
+    )
+  }
   const creciendo = botones.length >= 9
 
   // 19-11 21:53 el administrador: el menu nunca se desplaza. Si sus botones no caben, la letra baja de 4 en 4 %
@@ -878,7 +897,7 @@ export default function App() {
           } as CSSProperties
         }
         className={[
-          'absolute bottom-[58px] left-0 top-[66px] z-10 flex w-[70px] flex-col overflow-hidden sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:max-w-[300px] sm:pl-3 sm:pr-1',
+          'absolute bottom-[58px] left-0 top-[72px] z-10 flex w-[70px] flex-col overflow-hidden sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:max-w-[300px] sm:pl-3 sm:pr-1',
           pantallaCompleta ? 'hidden' : ''
         ].join(' ')}
       >
@@ -1178,24 +1197,27 @@ export default function App() {
           width={256}
           height={256}
           className={[
-            'absolute left-0 top-0 z-10 w-16 cursor-pointer sm:w-32',
+            'absolute left-0 top-0 z-10 w-[70px] cursor-pointer sm:w-32',
             intro === 'fuera' ? 'opacity-100' : 'opacity-0 pointer-events-none'
           ].join(' ')}
         />
       </a>
 
       <p
-        ref={sloganCabecera}
         style={
           esEscritorio && !pantallaCompleta ? { left: borde.izq + SANGRIA_CABECERA } : undefined
         }
         className={[
-          'absolute left-[70px] top-[11px] z-10 whitespace-pre-line text-center font-mono text-[0.825rem] uppercase leading-relaxed tracking-[0.2em] text-crema',
-          'sm:left-0 sm:top-[134px] sm:text-[0.75rem]',
+          // En movil, lo mas grande que cabe y centrado en el hueco entre el logo (70px),
+          // las banderas (95px por la derecha) y la pagina (58px por abajo). El relleno compensa el espacio que deja la ultima letra
+          'absolute left-[70px] right-[95px] top-[29px] z-10 -translate-y-1/2 whitespace-pre-line pl-[0.2em] text-center font-mono text-[clamp(0.825rem,calc((100vw-177px)/11.2),24px)] uppercase leading-[1.15] tracking-[0.2em] text-crema',
+          'sm:left-0 sm:right-auto sm:top-[134px] sm:translate-y-0 sm:pl-0 sm:text-[0.75rem] sm:leading-relaxed',
           intro === 'fuera' ? 'opacity-100' : 'opacity-0'
         ].join(' ')}
       >
-        {t('hero.slogan')}
+        <span ref={sloganCabecera} className="inline-block align-top">
+          {t('hero.slogan')}
+        </span>
       </p>
 
       {intro !== 'fuera' && (
@@ -1219,7 +1241,8 @@ export default function App() {
               height={256}
               style={intro === 'saliendo' ? { transform: viaje } : undefined}
               className={[
-                'w-[11.5rem] [image-rendering:pixelated] sm:w-[18.4rem]',
+                // Como en tajo.page: en movil, todo el ancho; en ordenador, 480px si la ventana es alta
+                'w-full max-w-none [image-rendering:pixelated] sm:w-[min(480px,calc(100dvh-200px))]',
                 intro === 'dentro'
                   ? 'intro-logo origin-center'
                   : 'origin-top-left transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]'
@@ -1229,7 +1252,7 @@ export default function App() {
               ref={sloganIntro}
               style={intro === 'saliendo' ? { transform: viajeSlogan } : undefined}
               className={[
-                'origin-top-left whitespace-pre-line text-center font-mono text-base uppercase leading-relaxed tracking-[0.2em] text-crema sm:text-2xl',
+                'origin-top-left whitespace-pre-line text-center font-mono text-[min(2rem,calc((100vw-48px)/11.4))] uppercase leading-tight tracking-[0.2em] text-crema sm:text-5xl',
                 intro === 'dentro'
                   ? 'intro-slogan'
                   : 'transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]'
@@ -1241,55 +1264,45 @@ export default function App() {
         </>
       )}
 
-      <header style={esEscritorio && !pantallaCompleta ? { left: borde.der } : undefined} className="absolute right-1 top-3 z-20 sm:right-auto sm:top-4">
+      {/* A la derecha de la imagen; si no caben las dos banderas en fila, una debajo de otra */}
+      <header
+        style={
+          esEscritorio && !pantallaCompleta
+            ? { left: `min(${borde.der}px, calc(100vw - 70px))`, maxWidth: `max(70px, calc(100vw - ${borde.der}px))` }
+            : undefined
+        }
+        className="absolute right-1 top-[5px] z-20 rounded-lg bg-fondo sm:right-auto sm:top-4"
+      >
         <LanguageSwitcher caminoEn={caminoEn} />
       </header>
 
       <footer
-        ref={pie}
         style={
           esEscritorio && !pantallaCompleta
             ? { left: borde.der + SEPARACION, maxWidth: borde.ancho }
             : undefined
         }
-        className="absolute bottom-1 left-2 z-20 flex flex-col items-start gap-y-0.5 font-mono text-[0.7rem] tracking-[0.1em] text-muted/70 sm:bottom-2 sm:text-left sm:text-xs"
+        className="absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center font-mono text-[14px] leading-[1.25] tracking-[0.03em] text-muted/70 sm:bottom-2 sm:right-auto sm:items-start sm:gap-y-0.5 sm:text-left sm:text-xs sm:leading-4 sm:tracking-[0.1em]"
       >
         <span className="flex items-center gap-1.5 whitespace-nowrap">
           By
           <a
-            href="https://iamjosepunto.github.io"
+            href="https://iamjosepunto.dev"
             target="_blank"
             rel="noopener noreferrer"
             className="text-crema/80 transition-colors hover:text-crema"
           >
-            IamJosePunto.GitHub.io
+            IamJosePunto.dev
           </a>
         </span>
         <span className="flex items-center whitespace-nowrap">
           {`©${new Date().getFullYear()}`}
-          <span className="ml-1.5 text-[0.5rem] sm:text-xs">{t('footer.rights')}</span>
+          <span className="ml-1.5">{t('footer.rights')}</span>
         </span>
         {/* 09-12-2026 TAREA 0041 el administrador: la politica de privacidad, a mano desde todas las paginas (Google Play).
             09-12 el administrador: en el movil, la franja de abajo pasa de 48 a 62 px para que quepa (el menu, de 44 a 58) */}
         {enlacePrivacidad('')}
       </footer>
-
-      <p
-        style={
-          esEscritorio && !pantallaCompleta
-            ? { left: borde.der + SEPARACION, bottom: altoPie + 16 }
-            : undefined
-        }
-        className="absolute bottom-1 right-1 z-10 rounded-full sm:right-auto border border-line bg-surface/60 px-3 py-1 text-center font-mono text-[0.6rem] uppercase leading-tight tracking-[0.16em] text-muted sm:right-0 sm:px-4 sm:py-[10px] sm:text-xs"
-      >
-        {t('hero.status')
-          .split('·')
-          .map((linea) => (
-            <span key={linea} className="block">
-              {`<${linea.trim()}>`}
-            </span>
-          ))}
-      </p>
     </div>
   )
 }
