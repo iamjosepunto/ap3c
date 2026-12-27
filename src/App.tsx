@@ -150,14 +150,15 @@ const RUTA_GUIA_INICIAL = RUTA_INICIAL ? null : leerRutaGuia(window.location.pat
 if (RUTA_INICIAL) void i18next.changeLanguage(RUTA_INICIAL.idioma)
 else if (RUTA_GUIA_INICIAL) void i18next.changeLanguage(RUTA_GUIA_INICIAL.idioma)
 
-// La presentacion solo tiene sentido al entrar por la raiz: si la direccion ya
-// apunta a una pagina, quien llega viene a verla y estorbaria. Y una sola vez
-// por sesion del navegador, no en cada recarga
+// La presentacion solo tiene sentido al entrar por la portada, sea por la raiz o
+// por la de un idioma (/es/, /en/): si la direccion ya apunta a otra pagina, quien
+// llega viene a verla y estorbaria. Y una sola vez por sesion del navegador, no en
+// cada recarga
 const CLAVE_INTRO = 'ap3c.intro'
-const EN_RAIZ = window.location.pathname.split('/').filter(Boolean).length === 0
+const EN_PORTADA = /^\/((es|en)\/?)?$/.test(window.location.pathname)
 
 function tocaPresentacion() {
-  if (!EN_RAIZ) return false
+  if (!EN_PORTADA) return false
   try {
     return window.sessionStorage.getItem(CLAVE_INTRO) === null
   } catch {
