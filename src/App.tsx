@@ -52,6 +52,14 @@ const SEPARACION = 5
 // pantalla: menu en 143, boton en 155
 const SANGRIA_CABECERA = 12
 
+// Ancho del logo, del eslogan y de los botones en tableta en horizontal: el tumbada:w-[200px] de los tres
+const ANCHO_TUMBADA = 200
+
+// Ancho de los botones en el movil (el --col de la pagina) y letra con la que empieza su menu: la que deja una palabra de
+// nueve letras en una linea, hasta 14,5px. Si los botones no caben de alto, el menu la baja
+const anchoColumna = () => Math.min(100, Math.max(70, window.innerWidth - (window.innerHeight - 116) / 2.13))
+const escalaMovil = () => Math.floor((Math.min(14.5, (anchoColumna() - 9) / (9 * 0.58)) / 10.56) * 100) / 100
+
 // Tutoriales ya grabados, por numero de tutorial. Cada uno con su archivo por
 // idioma; los que faltan usan el video de construccion. Anadir uno nuevo es
 // anadir una linea aqui
@@ -182,9 +190,11 @@ const CORTES_EN: Record<string, string> = {
 // Con pocos botones no crecen: conservan el alto de una fila de doce
 function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
   return [
-    'flex cursor-pointer items-center rounded-sm px-1.5 py-1 text-left font-mono text-[length:calc(0.66rem*var(--esc,1))] uppercase leading-tight tracking-[0.08em]',
+    'flex cursor-pointer items-center rounded-sm px-[3px] py-[3px] text-left font-mono text-[length:calc(0.66rem*var(--esc,1))] uppercase leading-[1.1] tracking-[-0.02em]',
     creciendo ? 'flex-1' : 'flex-none min-h-[calc(100%/12)]',
-    'transition-colors sm:px-3 sm:py-[calc(0.5rem*var(--rel,1))] sm:text-[length:calc(1.05rem*var(--esc,1))] sm:tracking-[0.14em]',
+    // En tableta en vertical, la letra con la que el nombre mas largo de la portada llena el boton de 220px
+    'tableta:px-2 tableta:py-1 tableta:leading-tight tableta:text-[length:calc(1rem*var(--esc,1))] tableta:tracking-[0.02em]',
+    'transition-colors pc:leading-tight pc:px-3 pc:py-[calc(0.5rem*var(--rel,1))] pc:text-[length:calc(1.05rem*var(--esc,1))] pc:tracking-[var(--sep,0.14em)]',
     // Solo linea superior: la inferior de cada boton y la superior del siguiente
     // se sumarian y darian 2 px entre botones y 1 px en los extremos. El ultimo
     // cierra la lista por abajo
@@ -255,8 +265,10 @@ export default function App() {
   const [pantallaCompleta, setPantallaCompleta] = useState(false)
   const [cajaUtil, setCajaUtil] = useState<{ izq: number; ancho: number } | null>(null)
   const menu = useRef<HTMLElement>(null)
-  const [borde, setBorde] = useState({ izq: 0, der: 0, ancho: 0 })
+  const [borde, setBorde] = useState({ izq: 0, der: 0, ancho: 0, ordenador: false })
   const [esEscritorio, setEsEscritorio] = useState(false)
+  const [esTableta, setEsTableta] = useState(false)
+  const [esTumbada, setEsTumbada] = useState(false)
   const ocultador = useRef<number | null>(null)
   const zonaVideo = useRef<HTMLDivElement>(null)
   const zonaGuia = useRef<HTMLDivElement>(null)
@@ -500,11 +512,23 @@ export default function App() {
 
   // En escritorio todo se agrupa en un escenario del ancho de menu mas video
   useEffect(() => {
-    const consulta = window.matchMedia('(min-width: 640px)')
-    const mirar = () => setEsEscritorio(consulta.matches)
+    const consulta = window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 6/5)')
+    const vertical = window.matchMedia('(min-width: 640px) and (max-aspect-ratio: 1199/1000)')
+    const tumbada = window.matchMedia('(min-width: 640px) and (max-width: 1199px) and (min-height: 600px) and (min-aspect-ratio: 6/5)')
+    const mirar = () => {
+      setEsEscritorio(consulta.matches)
+      setEsTableta(vertical.matches)
+      setEsTumbada(tumbada.matches)
+    }
     mirar()
     consulta.addEventListener('change', mirar)
-    return () => consulta.removeEventListener('change', mirar)
+    vertical.addEventListener('change', mirar)
+    tumbada.addEventListener('change', mirar)
+    return () => {
+      consulta.removeEventListener('change', mirar)
+      vertical.removeEventListener('change', mirar)
+      tumbada.removeEventListener('change', mirar)
+    }
   }, [])
 
   // Los bordes del grupo salen del video, que no se mueve de su sitio
@@ -517,7 +541,9 @@ export default function App() {
       setBorde({
         izq: Math.round(r.left - n.offsetWidth),
         der: Math.round(r.right),
-        ancho: n.offsetWidth
+        ancho: n.offsetWidth,
+        // Desde 1200px de ancho no es una tableta: el pie va mas grande
+        ordenador: window.innerWidth >= 1200
       })
     }
     const observador = new ResizeObserver(medir)
@@ -787,10 +813,14 @@ export default function App() {
   useLayoutEffect(() => {
     const n = menu.current
     if (!n) return
-    const clave = `${firmaMenu}|${tamVentana}|${esEscritorio}`
+    const clave = `${firmaMenu}|${tamVentana}|${esEscritorio}|${esTableta}|${esTumbada}`
     if (ajusteMenu.firma !== clave) {
       // menu nuevo o ventana nueva: se vuelve a medir con la letra normal
-      if (ajusteMenu.esc !== 1 || ajusteMenu.firma !== clave) setAjusteMenu({ firma: clave, esc: 1, rel: 1, ancho: null })
+      // En tableta en horizontal, el menu de la portada empieza con la letra con la que su nombre mas largo cabe en una
+      // linea: cada letra ocupa 0,74 de los 16,8px, y 27px son los margenes y el borde
+      const largo = Math.max(t('guia.pdf').length, ...botones.map((b) => b.t.length))
+      const esc = esTumbada && nivel1 ? Math.min(1, Math.floor(((ANCHO_TUMBADA - 27) / (largo * 0.74 * 16.8)) * 100) / 100) : esEscritorio || esTableta ? 1 : escalaMovil()
+      setAjusteMenu({ firma: clave, esc, rel: 1, ancho: null })
       return
     }
     // 24-12-2026 TAREA 0011 (webs): en PC, cuando la letra ya ha bajado al 70 %, lo que cede es el aire de los
@@ -806,7 +836,7 @@ export default function App() {
         return
       }
     }
-    if (!esEscritorio || ajusteMenu.ancho !== null) return
+    if (!esEscritorio || esTumbada || ajusteMenu.ancho !== null) return
     // la linea mas larga de todos los botones, mas el margen que llevan a la derecha
     const boton = n.querySelector('a')
     if (!boton) return
@@ -878,8 +908,14 @@ export default function App() {
     if (canonical) canonical.href = url
   }, [language, vista, guia, slugPendiente, nombreVista, t])
 
+  // En el ordenador, el logo (128px) y el eslogan van centrados sobre los botones, que empiezan 12px dentro del menu y
+  // acaban 4 antes que el. Con un menu muy estrecho no pasan de su borde derecho, que es donde empieza la pagina
+  const centroMenu = Math.min(borde.izq + SANGRIA_CABECERA + (borde.ancho - SANGRIA_CABECERA - 4) / 2, borde.izq + borde.ancho - 79)
+
   return (
-    <div className="relative min-h-dvh overflow-hidden">
+    // --col es el ancho del logo y de los botones en el movil: lo que la pagina (entre las dos franjas de 58px; la mas ancha mide 1 x 2,13)
+    // no usa de la pantalla, entre 70 y 100px. La misma cuenta esta en anchoColumna
+    <div className="web-raiz relative min-h-dvh overflow-hidden [--col:clamp(70px,calc(100vw_-_(100dvh_-_116px)/2.13),100px)]">
 
       <div aria-hidden="true" className="field pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="halo pointer-events-none absolute inset-0" />
@@ -890,14 +926,17 @@ export default function App() {
         aria-label={t('guia.menu')}
         style={
           {
-            ...(esEscritorio && !pantallaCompleta ? { left: borde.izq } : {}),
-            ...(esEscritorio && ajusteMenu.ancho !== null ? { width: ajusteMenu.ancho } : {}),
+            ...((esEscritorio || esTableta) && !pantallaCompleta ? { left: borde.izq } : {}),
+            ...(esTumbada && !nivel1 ? { '--sep': '0.02em' } : {}),
+            ...(esEscritorio && !esTumbada && ajusteMenu.ancho !== null ? { width: ajusteMenu.ancho } : {}),
             '--esc': ajusteMenu.esc,
-            '--rel': ajusteMenu.rel
+            '--rel': ajusteMenu.rel,
+            // Con el movil tumbado y mas de ocho botones, el menu va en dos columnas (index.css)
+            '--filas': Math.ceil((botones.length + (nivel1 ? 1 : 0)) / 2)
           } as CSSProperties
         }
         className={[
-          'absolute bottom-[58px] left-0 top-[72px] z-10 flex w-[70px] flex-col overflow-hidden sm:bottom-[75px] sm:top-[175px] sm:w-fit sm:max-w-[300px] sm:pl-3 sm:pr-1',
+          'web-menu absolute bottom-[58px] left-0 top-[calc(var(--col)+2px)] z-10 flex w-[var(--col)] flex-col overflow-hidden tableta:top-[224px] tableta:w-[220px] pc:bottom-[75px] pc:top-[175px] pc:w-fit pc:max-w-[300px] pc:pl-3 pc:pr-1 tumbada:top-[250px] tumbada:bottom-[8px] tumbada:w-[200px] tumbada:px-0',
           pantallaCompleta ? 'hidden' : ''
         ].join(' ')}
       >
@@ -916,9 +955,9 @@ export default function App() {
                 // grueso y «VOLVER» mas grande que «<<» y que los demas botones (letra 4 frente a 3)
                 // En PC el boton guarda el ancho de «<< VOLVER» con la letra del menu y encima
                 // va el de la guia, con las letras un poco mas juntas, como en la guia, para que quepa
-                <span className="relative sm:inline-block">
-                  <span aria-hidden="true" className="invisible hidden sm:inline">{b.t}</span>
-                  <span className="font-bold text-[#ffde50] sm:absolute sm:inset-0 sm:flex sm:items-center sm:justify-start sm:gap-[0.35em] sm:whitespace-nowrap sm:tracking-[0.02em]">
+                <span className="relative pc:inline-block">
+                  <span aria-hidden="true" className="invisible hidden pc:inline">{b.t}</span>
+                  <span className="font-bold text-[#ffde50] pc:absolute pc:inset-0 pc:flex pc:items-center pc:justify-start pc:gap-[0.35em] pc:whitespace-nowrap pc:tracking-[0.02em]">
                     <span>{'<<'}</span> <span className="text-[1.333em]">{b.t.slice(2).trim()}</span>
                   </span>
                 </span>
@@ -929,14 +968,14 @@ export default function App() {
               )}
             </a>
             {b.paginas && (
-              <span className="flex flex-wrap gap-1 border-l-[3px] border-l-transparent px-1.5 py-1 sm:px-3">
+              <span className="flex flex-wrap gap-1 border-l-[3px] border-l-transparent px-1.5 py-1 pc:px-3">
                 {b.paginas.map((q) => (
                   <a
                     key={q.n}
                     {...q.enlace}
                     aria-current={q.activo ? 'true' : undefined}
                     className={[
-                      'min-w-[1.6rem] cursor-pointer select-none rounded-sm border border-crema/60 px-1 py-0.5 text-center font-mono text-[length:calc(0.66rem*var(--esc,1))] sm:min-w-[2.2rem] sm:text-[length:calc(0.95rem*var(--esc,1))]',
+                      'min-w-[1.6rem] cursor-pointer select-none rounded-sm border border-crema/60 px-1 py-0.5 text-center font-mono text-[length:calc(0.66rem*var(--esc,1))] tableta:min-w-[2.2rem] tableta:text-[length:calc(0.95rem*var(--esc,1))] pc:min-w-[2.2rem] pc:text-[length:calc(0.95rem*var(--esc,1))]',
                       q.activo ? 'bg-accent text-deep' : 'text-crema hover:bg-line/40'
                     ].join(' ')}
                   >
@@ -981,7 +1020,7 @@ export default function App() {
             : // en el movil, la pagina de la guia y los videos llegan de lado a lado. 24-12-2026 TAREA 0011 (webs): lo
               // que el video no llena va en el amarillo de sus bordes, no en el azul oscuro de la web
               [
-                'absolute bottom-[62px] left-[70px] right-0 top-[58px] sm:bottom-0 sm:left-[220px] sm:right-0 sm:top-0 sm:mx-auto sm:my-0 sm:aspect-[720/1606] sm:h-dvh',
+                'absolute bottom-[58px] left-[var(--col)] right-0 top-[58px] tableta:left-[220px] tableta:mx-auto tableta:aspect-[720/1606] tableta:h-[min(calc(100dvh-116px),calc((100vw-224px)*2.2306))] pc:bottom-0 pc:left-[220px] pc:right-0 pc:top-0 pc:mx-auto pc:my-0 pc:aspect-[720/1606] pc:h-dvh',
                 enVideo ? 'bg-amarillo' : ''
               ].join(' ')
         }
@@ -1026,7 +1065,7 @@ export default function App() {
             href="https://t.me/ap3cApp"
             target="_blank"
             rel="noopener noreferrer"
-            className="absolute inset-x-0 top-0 z-30 block border-y-[3px] border-[#0d3f6e] bg-[#fecd07] px-3 py-2 text-center font-mono text-[0.8125rem] font-bold uppercase leading-tight tracking-[0.04em] text-[#0d3f6e] sm:text-lg"
+            className="absolute inset-x-0 top-0 z-30 block border-y-[3px] border-[#0d3f6e] bg-[#fecd07] px-3 py-2 text-center font-mono text-[0.8125rem] font-bold uppercase leading-tight tracking-[0.04em] text-[#0d3f6e] pc:text-lg"
           >
             {t('eliminar.aviso')}
           </a>
@@ -1065,7 +1104,7 @@ export default function App() {
               'absolute inset-x-0 z-20 select-none border-y border-line/60 bg-surface/50 px-2 py-1.5 backdrop-blur-sm',
               'cursor-ns-resize touch-none transition-opacity duration-300',
               panelVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
-              posicionPanel === null ? 'bottom-36 sm:bottom-44' : ''
+              posicionPanel === null ? 'bottom-36 pc:bottom-44' : ''
             ].join(' ')}
           >
             <div className="flex items-center justify-start gap-3">
@@ -1098,7 +1137,7 @@ export default function App() {
                   onClick={b.accion}
                   aria-label={b.etiqueta}
                   title={b.etiqueta}
-                  className="cursor-pointer rounded-sm px-2 py-1 font-mono text-[2.45rem] leading-none text-crema transition-colors hover:bg-line/40 sm:text-[2.625rem]"
+                  className="cursor-pointer rounded-sm px-2 py-1 font-mono text-[2.45rem] leading-none text-crema transition-colors hover:bg-line/40 pc:text-[2.625rem]"
                 >
                   {b.icono}
                 </button>
@@ -1108,7 +1147,7 @@ export default function App() {
                 onClick={siguienteVelocidad}
                 aria-label={t('controls.faster')}
                 title={t('controls.faster')}
-                className="-ml-2 cursor-pointer rounded-sm px-2 py-1 font-mono text-[2.45rem] leading-none text-crema transition-colors hover:bg-line/40 sm:text-[2.625rem]"
+                className="-ml-2 cursor-pointer rounded-sm px-2 py-1 font-mono text-[2.45rem] leading-none text-crema transition-colors hover:bg-line/40 pc:text-[2.625rem]"
               >
                 {VELOCIDADES[velocidad]}x
               </button>
@@ -1118,7 +1157,7 @@ export default function App() {
                 onClick={alternarPantallaCompleta}
                 aria-label={pantallaCompleta ? t('controls.exitFullscreen') : t('controls.fullscreen')}
                 title={pantallaCompleta ? t('controls.exitFullscreen') : t('controls.fullscreen')}
-                className="cursor-pointer rounded-sm px-2 py-1 font-mono text-[2.45rem] leading-none text-crema transition-colors hover:bg-line/40 sm:text-[2.625rem]"
+                className="cursor-pointer rounded-sm px-2 py-1 font-mono text-[2.45rem] leading-none text-crema transition-colors hover:bg-line/40 pc:text-[2.625rem]"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1174,7 +1213,7 @@ export default function App() {
                 aria-label={t('controls.timeline')}
                 className="h-1 w-full cursor-pointer touch-auto accent-crema"
               />
-              <span className="shrink-0 font-mono text-[1.3rem] leading-none tabular-nums text-muted sm:text-[1.4rem]">
+              <span className="shrink-0 font-mono text-[1.3rem] leading-none tabular-nums text-muted pc:text-[1.4rem]">
                 {reloj(tiempo)} / {reloj(duracion)}
               </span>
             </div>
@@ -1190,14 +1229,18 @@ export default function App() {
         <img
           ref={logoCabecera}
           style={
-            esEscritorio && !pantallaCompleta ? { left: borde.izq + SANGRIA_CABECERA } : undefined
+            esEscritorio && !pantallaCompleta
+              ? { left: esTumbada ? borde.izq : centroMenu - 64 }
+              : esTableta
+                ? { left: borde.izq }
+                : undefined
           }
           src="/logo-app-place.webp"
           alt="App Place Catalog"
           width={256}
           height={256}
           className={[
-            'absolute left-0 top-0 z-10 w-[70px] cursor-pointer sm:w-32',
+            'web-logo absolute left-0 top-0 z-10 w-[var(--col)] cursor-pointer tableta:w-[220px] pc:w-32 tumbada:w-[200px]',
             intro === 'fuera' ? 'opacity-100' : 'opacity-0 pointer-events-none'
           ].join(' ')}
         />
@@ -1205,13 +1248,23 @@ export default function App() {
 
       <p
         style={
-          esEscritorio && !pantallaCompleta ? { left: borde.izq + SANGRIA_CABECERA } : undefined
+          esEscritorio && !pantallaCompleta
+            ? esTumbada
+              ? { left: borde.izq }
+              : { left: centroMenu, transform: 'translateX(-50%)', paddingLeft: '0.12em' }
+            : esTableta
+              ? {
+                  left: borde.izq + borde.ancho,
+                  right: `calc(100vw - ${borde.der - 99}px)`,
+                  fontSize: `min(24px, ${(borde.der - borde.izq - borde.ancho - 107) / 11.2}px)`
+                }
+              : undefined
         }
         className={[
           // En movil, lo mas grande que cabe y centrado en el hueco entre el logo (70px),
           // las banderas (95px por la derecha) y la pagina (58px por abajo). El relleno compensa el espacio que deja la ultima letra
-          'absolute left-[70px] right-[95px] top-[29px] z-10 -translate-y-1/2 whitespace-pre-line pl-[0.2em] text-center font-mono text-[clamp(0.825rem,calc((100vw-177px)/11.2),24px)] uppercase leading-[1.15] tracking-[0.2em] text-crema',
-          'sm:left-0 sm:right-auto sm:top-[134px] sm:translate-y-0 sm:pl-0 sm:text-[0.75rem] sm:leading-relaxed',
+          'web-eslogan absolute left-[var(--col)] right-[95px] top-[29px] z-10 -translate-y-1/2 whitespace-pre-line pl-[0.2em] text-center font-mono text-[clamp(0.825rem,calc((100vw-107px-var(--col))/11.2),24px)] uppercase leading-[1.15] tracking-[0.2em] text-crema',
+          'pc:left-0 pc:right-auto pc:top-[134px] pc:translate-y-0 pc:pl-0 pc:text-[15px] pc:leading-[1.27] pc:tracking-[0.12em] tumbada:top-[203px] tumbada:w-[200px] tumbada:text-[17.5px] tumbada:leading-[1.25] tumbada:tracking-[0.2em]',
           intro === 'fuera' ? 'opacity-100' : 'opacity-0'
         ].join(' ')}
       >
@@ -1242,7 +1295,7 @@ export default function App() {
               style={intro === 'saliendo' ? { transform: viaje } : undefined}
               className={[
                 // Como en tajo.page: en movil, todo el ancho; en ordenador, 480px si la ventana es alta
-                'w-full max-w-none [image-rendering:pixelated] sm:w-[min(480px,calc(100dvh-200px))]',
+                'w-full max-w-none [image-rendering:pixelated] pc:w-[min(480px,calc(100dvh-200px))]',
                 intro === 'dentro'
                   ? 'intro-logo origin-center'
                   : 'origin-top-left transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]'
@@ -1252,7 +1305,7 @@ export default function App() {
               ref={sloganIntro}
               style={intro === 'saliendo' ? { transform: viajeSlogan } : undefined}
               className={[
-                'origin-top-left whitespace-pre-line text-center font-mono text-[min(2rem,calc((100vw-48px)/11.4))] uppercase leading-tight tracking-[0.2em] text-crema sm:text-5xl',
+                'origin-top-left whitespace-pre-line text-center font-mono text-[min(2rem,calc((100vw-48px)/11.4))] uppercase leading-tight tracking-[0.2em] text-crema pc:text-5xl',
                 intro === 'dentro'
                   ? 'intro-slogan'
                   : 'transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]'
@@ -1269,9 +1322,11 @@ export default function App() {
         style={
           esEscritorio && !pantallaCompleta
             ? { left: `min(${borde.der}px, calc(100vw - 70px))`, maxWidth: `max(70px, calc(100vw - ${borde.der}px))` }
-            : undefined
+            : esTableta
+              ? { right: `calc(100vw - ${borde.der - 4}px)` }
+              : undefined
         }
-        className="absolute right-1 top-[5px] z-20 rounded-lg bg-fondo sm:right-auto sm:top-4"
+        className="web-idiomas absolute right-1 top-[5px] z-20 rounded-lg bg-fondo pc:right-auto pc:top-4"
       >
         <LanguageSwitcher caminoEn={caminoEn} />
       </header>
@@ -1279,12 +1334,20 @@ export default function App() {
       <footer
         style={
           esEscritorio && !pantallaCompleta
-            ? { left: borde.der + SEPARACION, maxWidth: borde.ancho }
+            ? {
+                left: borde.der + SEPARACION,
+                // El sitio que queda hasta el borde: si no cabe en una linea, parte en dos
+                maxWidth: `calc(100vw - ${borde.der + SEPARACION + 4}px)`,
+                // En el ordenador, a 21px o lo justo para que «Todos los derechos» quepa en una linea
+                ...(borde.ordenador
+                  ? { fontSize: `min(1.3125rem, calc((100vw - ${borde.der + SEPARACION + 4}px) / 14.8))`, lineHeight: 1.25, letterSpacing: '0.02em' }
+                  : { fontSize: `min(0.75rem, calc((100vw - ${borde.der + SEPARACION + 4}px) / 11.6))` })
+              }
             : undefined
         }
-        className="absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center font-mono text-[14px] leading-[1.25] tracking-[0.03em] text-muted/70 sm:bottom-2 sm:right-auto sm:items-start sm:gap-y-0.5 sm:text-left sm:text-xs sm:leading-4 sm:tracking-[0.1em]"
+        className="web-pie absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center font-mono text-[14px] leading-[1.25] tracking-[0.03em] text-muted/70 pc:bottom-2 pc:right-auto pc:items-start pc:gap-y-0.5 pc:text-left pc:text-xs pc:leading-4 pc:tracking-[0.1em]"
       >
-        <span className="flex items-center gap-1.5 whitespace-nowrap">
+        <span className="flex items-center gap-1.5 whitespace-nowrap pc:flex-wrap pc:gap-y-0">
           By
           <a
             href="https://iamjosepunto.dev"
@@ -1295,13 +1358,13 @@ export default function App() {
             IamJosePunto.dev
           </a>
         </span>
-        <span className="flex items-center whitespace-nowrap">
+        <span className="flex items-center whitespace-nowrap pc:items-start pc:whitespace-normal">
           {`©${new Date().getFullYear()}`}
           <span className="ml-1.5">{t('footer.rights')}</span>
         </span>
         {/* 09-12-2026 TAREA 0041 el administrador: la politica de privacidad, a mano desde todas las paginas (Google Play).
             09-12 el administrador: en el movil, la franja de abajo pasa de 48 a 62 px para que quepa (el menu, de 44 a 58) */}
-        {enlacePrivacidad('')}
+        {enlacePrivacidad('pc:whitespace-normal')}
       </footer>
     </div>
   )

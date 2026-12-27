@@ -30,7 +30,7 @@ export default function LanguageSwitcher({ caminoEn }: { caminoEn: (idioma: Supp
   const current = i18n.resolvedLanguage as SupportedLanguage | undefined
 
   return (
-    <nav aria-label={t('language.label')} className="flex items-start gap-1 sm:flex-wrap sm:gap-3">
+    <nav aria-label={t('language.label')} className="flex items-start gap-1 pc:flex-wrap pc:gap-3">
       {[...SUPPORTED_LANGUAGES].reverse().map((code) => {
         const active = current === code
         return (
@@ -42,8 +42,8 @@ export default function LanguageSwitcher({ caminoEn }: { caminoEn: (idioma: Supp
             aria-current={active ? 'true' : undefined}
             aria-label={t(`language.${code}`)}
             className={[
-              'group flex flex-col items-center gap-[3px] rounded-md px-[3px] py-[3px] sm:gap-1.5 sm:px-1.5',
-              'font-display text-[17px] font-bold uppercase leading-none sm:text-[26px]',
+              'group flex flex-col items-center gap-[3px] rounded-md px-[3px] py-[3px] pc:gap-1.5 pc:px-1.5',
+              'font-display text-[17px] font-bold uppercase leading-none pc:text-[26px]',
               'cursor-pointer select-none transition-colors duration-200',
               active ? 'text-accent' : 'text-muted hover:text-ink'
             ].join(' ')}
@@ -52,7 +52,7 @@ export default function LanguageSwitcher({ caminoEn }: { caminoEn: (idioma: Supp
               viewBox="0 0 60 40"
               aria-hidden="true"
               className={[
-                'h-[26px] w-[39px] rounded-[5px] ring-2 sm:h-[36px] sm:w-[54px] sm:rounded-[7px]',
+                'h-[26px] w-[39px] rounded-[5px] ring-2 pc:h-[36px] pc:w-[54px] pc:rounded-[7px]',
                 active ? 'ring-accent' : 'ring-line group-hover:ring-ink'
               ].join(' ')}
             >

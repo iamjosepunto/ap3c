@@ -41,9 +41,78 @@
         "inLanguage": ["en", "es"]
       }
     </script>
+    <!-- Aviso de girar el movil: sale solo con el movil tumbado (pantalla tactil y menos de 480px de alto; las tabletas
+         tienen mas) y desaparece al ponerlo en vertical. El idioma sale del lang de la pagina -->
+    <style>
+      #gira {
+        display: none;
+      }
+      @media (orientation: landscape) and (max-height: 479px) and (pointer: coarse) {
+        body {
+          overflow: hidden;
+        }
+        #gira {
+          position: fixed;
+          inset: 0;
+          z-index: 99999;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 4vh;
+          padding: 16px 24px;
+          background: #fecd07;
+          color: #0d3f6e;
+          font: 600 clamp(17px, 5.6vh, 24px) / 1.4 'IBM Plex Sans Variable', system-ui, sans-serif;
+          text-align: center;
+        }
+      }
+      #gira p {
+        max-width: 30em;
+        margin: 0;
+        text-wrap: balance;
+      }
+      #gira svg {
+        width: auto;
+        height: 38vh;
+        animation: gira 3s ease-in-out infinite;
+      }
+      #gira [lang='en'],
+      html[lang^='en'] #gira [lang='es'] {
+        display: none;
+      }
+      html[lang^='en'] #gira [lang='en'] {
+        display: block;
+      }
+      @keyframes gira {
+        0%,
+        20%,
+        100% {
+          transform: rotate(-90deg);
+        }
+        55%,
+        85% {
+          transform: rotate(0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #gira svg {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="gira" data-nosnippet>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <rect x="27" y="6" width="46" height="88" rx="9" fill="none" stroke="#0374df" stroke-width="6" />
+        <circle cx="50" cy="17" r="3.4" fill="#0374df" />
+        <path d="M42 85h16" stroke="#0374df" stroke-width="4" stroke-linecap="round" />
+      </svg>
+      <p lang="es">Esta web no está diseñada para este formato, pon la pantalla en vertical para poder ver bien la web.</p>
+      <p lang="en">This website is not designed for this format. Please turn your screen upright to view it properly.</p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

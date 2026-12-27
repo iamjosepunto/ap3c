@@ -1,6 +1,30 @@
 ﻿/* UBICACION: src/index.css */
 @import "tailwindcss";
 
+/* «pc» es la forma de colocar la web con el menu y los textos a los lados: necesita una pantalla ancha.
+   El resto (moviles y tabletas en vertical) usa la del movil. La misma medida esta en App.tsx */
+@custom-variant pc {
+  @media (min-width: 640px) and (min-aspect-ratio: 6/5) {
+    @slot;
+  }
+}
+
+/* «tableta» es la tableta en vertical: la forma del movil, pero con los botones al ancho de su texto (220px),
+   pegados a la caja, y todo el conjunto centrado. La misma medida esta en App.tsx */
+@custom-variant tableta {
+  @media (min-width: 640px) and (max-aspect-ratio: 1199/1000) {
+    @slot;
+  }
+}
+
+/* «tumbada» es la tableta en horizontal: como el ordenador, pero con el logo, el eslogan y los botones del mismo
+   ancho (200px). La misma medida esta en App.tsx. El alto minimo deja fuera los moviles tumbados */
+@custom-variant tumbada {
+  @media (min-width: 640px) and (max-width: 1199px) and (min-height: 600px) and (min-aspect-ratio: 6/5) {
+    @slot;
+  }
+}
+
 @theme {
   --font-display: "Sora Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -133,5 +157,69 @@
 
   .intro-slogan {
     animation: intro-slogan 0.7s cubic-bezier(0.22, 1, 0.36, 1) 4.6s both;
+  }
+}
+
+/* Movil tumbado: el menu en dos columnas debajo del logo y del eslogan, las banderas a la mitad y el pie al 85 %.
+   --caja es donde empieza la pagina de la guia (sale de su pc:left-[220px] y de su proporcion); --filas viene de App.tsx.
+   Los !important ganan a las medidas que App.tsx pone para el ordenador */
+@media (min-width: 640px) and (max-width: 1199px) and (max-height: 599px) and (min-aspect-ratio: 6/5) {
+  .web-raiz {
+    --caja: calc(220px + (100vw - 220px - 100dvh * 720 / 1606) / 2);
+    --logo: min(100px, calc(100dvh - 270px));
+    --menu: min(300px, calc(var(--caja) - 8px));
+  }
+
+  .web-menu:not(.hidden) {
+    --sep: 0.02em;
+    top: calc(var(--logo) + 40px);
+    bottom: 4px;
+    left: calc(var(--caja) - var(--menu)) !important;
+    width: var(--menu) !important;
+    max-width: none;
+    padding: 0 2px 0 0;
+  }
+
+  .web-menu:not(.hidden) a {
+    padding-left: 7px;
+    padding-right: 4px;
+    line-height: 1.1;
+  }
+
+  .web-menu:not(.hidden):has(> :nth-child(9)) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(var(--filas), minmax(min-content, 1fr));
+    column-gap: 4px;
+  }
+
+  .web-logo {
+    left: calc(var(--caja) - (var(--menu) + var(--logo)) / 2) !important;
+    width: var(--logo);
+  }
+
+  .web-eslogan {
+    top: calc(var(--logo) + 3px);
+    left: calc(var(--caja) - var(--menu)) !important;
+    width: var(--menu);
+    padding: 0 !important;
+    transform: none !important;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+  }
+
+  .web-idiomas {
+    top: 8px;
+    width: max-content;
+    max-width: none !important;
+    scale: 0.5;
+    transform-origin: 0 0;
+  }
+
+  .web-pie {
+    width: max-content;
+    scale: 0.85;
+    transform-origin: 0 100%;
   }
 }
