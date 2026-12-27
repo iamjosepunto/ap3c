@@ -13,7 +13,9 @@ import { APPS, SLUGS, SLUGS_APPS, esIdiomaValido, leerRuta, leerRutaGuia, rutaDe
 import { enlaceA } from './enlace'
 import { RUTAS_GUIA } from 'virtual:rutas-guia'
 import GuiaPagina from './guia/GuiaPagina'
-import type { Destino as DestinoGuia, Guia, Pagina, Ruta } from './guia/tipos'
+import { descripcionGuia, equivalente, nombreGuia, nombreVideo, tituloDe } from './fichas'
+import type { Textos } from './fichas'
+import type { Destino as DestinoGuia, Guia, Pagina } from './guia/tipos'
 
 const VELOCIDADES = [1, 1.5, 2, 3, 4]
 
@@ -223,24 +225,6 @@ type Vista =
 // Direccion de una pagina de la guia
 function slugDe(g: Guia, p: number, v: number) {
   return g.rutas.find((r) => r.p === p && r.v === v)?.s ?? g.rutas.find((r) => r.p === p)?.s ?? ''
-}
-
-// Lo que tienen en comun las direcciones de una pagina en los dos idiomas: su numeracion (7-5-2) o, en las que no
-// llevan numero, si es del indice, que razon es o la contraportada
-const claveSlug = (s: string) =>
-  /^\d+(-\d+)*/.exec(s)?.[0] ??
-  (/^(indice|index)(-\d+)?$/.test(s) ? 'indice' : /^(contraportada|back-cover)$/.test(s) ? 'contraportada' : null) ??
-  /^(?:razon|reason)(-\d+)/.exec(s)?.[1] ??
-  null
-
-// La misma pagina en el otro idioma: la misma clave y, si hay varias, la misma posicion
-function equivalente(slug: string, antes: { rutas: Ruta[] }, despues: { rutas: Ruta[] }) {
-  const n = claveSlug(slug)
-  if (n === null) return despues.rutas[0]
-  const de = (g: { rutas: Ruta[] }) => g.rutas.filter((r) => claveSlug(r.s) === n)
-  const k = de(antes).findIndex((r) => r.s === slug)
-  const lista = de(despues)
-  return lista[Math.max(0, Math.min(k, lista.length - 1))] ?? despues.rutas[0]
 }
 
 export default function App() {
@@ -882,6 +866,17 @@ export default function App() {
     return t('hero.title')
   })()
 
+  // Nombre completo (con su numero de pagina si el apartado ocupa varias) y descripcion, para los buscadores
+  const textos = i18n.getResourceBundle(language, 'translation') as Textos
+  const nombreCompleto =
+    vista.modo === 'video' ? nombreVideo(nombreVista, textos) : guia && paginaVista ? nombreGuia(guia, paginaVista, textos) : t('hero.title')
+  const descripcion =
+    vista.modo === 'video'
+      ? textos.descripciones[appActiva === null ? SLUGS.en[videoActivo] : SLUGS_APPS.en[appActiva]]
+      : paginaVista
+        ? descripcionGuia(paginaVista, textos)
+        : t('meta.description')
+
   // El idioma y lo que se ve deben reflejarse en el documento y en la direccion
   useEffect(() => {
     let camino: string | null = null
@@ -892,9 +887,9 @@ export default function App() {
       window.history.replaceState(null, '', camino)
     }
 
-    // Portada y contraportada no tienen nombre propio: el titulo de la web, sin repetirlo dos veces
-    const title = nombreVista === t('hero.title') ? t('meta.title') : `${nombreVista} | ${t('hero.title')}`
-    const description = t('meta.description')
+    // Los mismos que lleva el HTML de la pagina (vite.config.ts)
+    const title = tituloDe(nombreCompleto, textos)
+    const description = descripcion
     const url = `https://ap3c.app${camino}`
 
     document.documentElement.lang = language
@@ -907,7 +902,7 @@ export default function App() {
 
     const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (canonical) canonical.href = url
-  }, [language, vista, guia, slugPendiente, nombreVista, t])
+  }, [language, vista, guia, slugPendiente, nombreCompleto, descripcion, textos])
 
   // En el ordenador, el logo (128px) y el eslogan van centrados sobre los botones, que empiezan 12px dentro del menu y
   // acaban 4 antes que el. Con un menu muy estrecho no pasan de su borde derecho, que es donde empieza la pagina
@@ -917,6 +912,10 @@ export default function App() {
     // --col es el ancho del logo y de los botones en el movil: lo que la pagina (entre las dos franjas de 58px; la mas ancha mide 1 x 2,13)
     // no usa de la pantalla, entre 70 y 100px. La misma cuenta esta en anchoColumna
     <div className="web-raiz relative min-h-dvh overflow-hidden [--col:clamp(70px,calc(100vw_-_(100dvh_-_116px)/2.13),100px)]">
+
+      {/* Titulo principal de la pagina, para los buscadores y los lectores de pantalla: no se ve */}
+      <h1 className="sr-only">{nombreCompleto}</h1>
+      {enVideo && <p className="sr-only">{descripcion}</p>}
 
       <div aria-hidden="true" className="field pointer-events-none absolute inset-0" />
       <div aria-hidden="true" className="halo pointer-events-none absolute inset-0" />

@@ -3,8 +3,11 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { descripcionEscrita, descripcionGuia, equivalente, nombreGuia, nombreVideo, parrafosGuia, tituloDe } from './src/fichas.ts'
+import type { Textos } from './src/fichas.ts'
+import type { Destino, Guia, Pagina, Ruta } from './src/guia/tipos.ts'
 
 const DOMINIO = 'https://ap3c.app'
 const IDIOMAS = ['en', 'es'] as const
@@ -24,14 +27,34 @@ const APPS = SLUGS.en.indexOf('apps')
 
 function leerDiccionario(idioma: Idioma) {
   const crudo = readFileSync(join(RAIZ, 'src', 'locales', `${idioma}.json`), 'utf8')
-  return JSON.parse(crudo) as {
-    meta: { title: string; description: string }
-    hero: { title: string }
+  return JSON.parse(crudo) as Textos & {
     videos: Record<string, string>
     apps: Record<string, string>
     eliminar?: { aviso: string }
   }
 }
+
+const sinEtiquetas = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// Contenido de una pagina dentro de #root, para que el buscador lo lea sin ejecutar nada: titulo, texto y enlaces.
+// Va fuera de la vista (como sr-only), sin destello al cargar, y React lo sustituye al arrancar.
+// Si la plantilla cambia y no se encuentra #root, se para la compilacion
+type EnlaceTexto = { a: string; t: string }
+function conContenido(html: string, nombre: string, parrafos: string[], enlaces: EnlaceTexto[]) {
+  const hueco = '<div id="root"></div>'
+  if (!html.includes(hueco)) throw new Error('ap3c-prerender: falta el #root vacio en index.html')
+  const vistos = new Set<string>()
+  const lista = enlaces
+    .filter((e) => !vistos.has(e.a) && vistos.add(e.a))
+    .map((e) => `<li><a href="${e.a}">${sinEtiquetas(e.t)}</a></li>`)
+    .join('')
+  const cuerpo =
+    `<main style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${sinEtiquetas(nombre)}</h1>` +
+    parrafos.join('') +
+    `<nav><ul>${lista}</ul></nav></main>`
+  return html.replace(hueco, () => `<div id="root">${cuerpo}</div>`)
+}
+const parrafo = (t: string) => `<p>${sinEtiquetas(t)}</p>`
 
 function escapar(texto: string) {
   return texto.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -54,8 +77,11 @@ function paginaDe(plantilla: string, idioma: Idioma, indice: number, sub: number
   const url = `${DOMINIO}${caminoVideo(idioma, indice, sub)}`
   // La clave del diccionario es el propio slug, asi el orden lo manda slugs.json
   const nombre = sub === null ? dic.videos[`v${indice}`] : dic.apps[SLUGS_APPS[idioma][sub]]
-  const titulo = `${nombre} | ${dic.hero.title}`
-  const descripcion = dic.meta.description
+  const nombreEntero = nombreVideo(nombre, dic)
+  const titulo = tituloDe(nombreEntero, dic)
+  const clave = sub === null ? SLUGS.en[indice] : SLUGS_APPS.en[sub]
+  const descripcion = dic.descripciones[clave]
+  if (!descripcion) throw new Error(`ap3c-prerender: falta descripciones.${clave} en ${idioma}.json`)
 
   let html = plantilla
   html = html.replace(/<html lang="[^"]*"/i, `<html lang="${idioma}"`)
@@ -83,104 +109,89 @@ function paginaDe(plantilla: string, idioma: Idioma, indice: number, sub: number
   // 09-12-2026 TAREA 0041: ELIMINAR CUENTA lleva su aviso (como pedir el borrado sin la app) dentro de la pagina,
   // para que lo lea quien entre sin ejecutar nada (Google Play)
   const aviso = sub === null && SLUGS.en[indice] === 'delete-account' ? dic.eliminar?.aviso : undefined
-  if (!aviso) return html
-  const cuerpo =
-    `<main style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${escapar(nombre)}</h1>` +
-    `<p><a href="https://t.me/ap3cApp">${escapar(aviso)}</a></p></main>`
-  return html.replace(/<div id="root"><\/div>/i, `<div id="root">${cuerpo}</div>`)
+  // Los enlaces, los de su menu en la web: los de la lista de video-tutoriales de la guia (8.3 o, en las apps, 8.3.4)
+  const g = leerGuia(idioma)
+  const lista = g.paginas.find((x) => x.p === g.especiales[sub === null ? '087_videos' : '087_videos_apps']) as Pagina
+  return conContenido(
+    html,
+    nombreEntero,
+    [parrafo(descripcion), ...(aviso ? [`<p><a href="https://t.me/ap3cApp">${sinEtiquetas(aviso)}</a></p>`] : [])],
+    [...enlacesMenu(idioma, g, lista), ...enlacesFijos(idioma, dic, g, caminoVideo(alterno, indice, sub))]
+  )
 }
 
 // ---- 19-11-2026 WEB = GUIA: cada pagina de la guia (public/guia-web/guia-<idioma>.json) tiene su propia
 // carpeta dist/<idioma>/<slug>/index.html con su titulo, su descripcion, su canonical, su hreflang (la misma
 // pagina en el otro idioma: misma numeracion) y el texto de la pagina dentro de #root, para que el buscador lo
 // lea sin ejecutar nada (React lo sustituye al arrancar). /idioma sola es la portada
-type RgbG = [number, number, number]
-type ElG = { k: string; x?: number; y?: number; e?: number; c?: RgbG; s?: string }
-type ItemG = { t: string; to: { p?: number; v?: number; url?: string }; yo: boolean }
-type PaginaG = {
-  n: string
-  p: number
-  cap: number
-  slug: string
-  nombre?: string
-  menu: { titulo: string; sinTitulo: boolean; items: ItemG[] } | null
-  el: ElG[]
-}
-type RutaG = { s: string; p: number; v: number }
-type GuiaG = { paginas: PaginaG[]; rutas: RutaG[]; corto: string[] }
-
 function leerGuia(idioma: Idioma) {
-  return JSON.parse(readFileSync(join(RAIZ, 'public', 'guia-web', `guia-${idioma}.json`), 'utf8')) as GuiaG
+  return JSON.parse(readFileSync(join(RAIZ, 'public', 'guia-web', `guia-${idioma}.json`), 'utf8')) as Guia
 }
 
 const caminoGuia = (idioma: Idioma, slug: string) => (slug === '' ? `/${idioma}/` : `/${idioma}/${slug}/`)
 
-// Lo que tienen en comun las direcciones de una pagina en los dos idiomas (igual que App.tsx): su numeracion (7-5-2) o, en las que no
-// llevan numero, si es del indice, que razon es o la contraportada
-const claveSlug = (s: string) =>
-  /^\d+(-\d+)*/.exec(s)?.[0] ??
-  (/^(indice|index)(-\d+)?$/.test(s) ? 'indice' : /^(contraportada|back-cover)$/.test(s) ? 'contraportada' : null) ??
-  /^(?:razon|reason)(-\d+)/.exec(s)?.[1] ??
-  null
-
-// La misma pagina en el otro idioma (igual que App.tsx, equivalente): la misma clave y la misma posicion
-function equivalenteGuia(slug: string, antes: GuiaG, despues: GuiaG) {
-  const n = claveSlug(slug)
-  if (n === null) return despues.rutas[0].s
-  const de = (g: GuiaG) => g.rutas.filter((r) => claveSlug(r.s) === n)
-  const k = de(antes).findIndex((r) => r.s === slug)
-  const lista = de(despues)
-  return (lista[Math.max(0, Math.min(k, lista.length - 1))] ?? despues.rutas[0]).s
-}
-
-// Nombre de la pagina: el mismo que pone App.tsx (la opcion marcada del menu, el titulo del nivel o el de la web)
-function nombreGuia(g: GuiaG, pg: PaginaG, v: number, titulo: string) {
-  if (pg.menu === null) return pg.cap >= 0 && pg.cap < g.corto.length ? (pg.nombre ?? g.corto[pg.cap]) : titulo
-  const marcado = pg.menu.items.find((it) => (v > 0 ? it.to.p === pg.p && (it.to.v ?? 0) === v : it.yo))
-  if (marcado) return marcado.t
-  if (!pg.menu.sinTitulo && pg.menu.titulo) return pg.menu.titulo
-  if (pg.nombre) return pg.nombre
-  return titulo
-}
-
-const sinEtiquetas = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-// Texto de la pagina en orden de lectura: lineas de la misma letra y color seguidas = un parrafo
-function parrafosGuia(pg: PaginaG) {
-  const lineas = pg.el
-    .filter((e) => (e.k === 't' || e.k === 'b') && e.s && e.s.trim().length > 1)
-    .map((e) => ({ y: e.y ?? 0, x: e.x ?? 0, e: e.e ?? 3, c: (e.c ?? [0, 0, 0]).join(','), s: (e.s ?? '').replace(/\s+/g, ' ').trim() }))
-    .sort((a, b) => a.y - b.y || a.x - b.x)
-  const parrafos: string[] = []
-  let ant: (typeof lineas)[number] | null = null
-  for (const l of lineas) {
-    const sigue = ant !== null && ant.e === l.e && ant.c === l.c && l.y - ant.y <= 20 * l.e
-    if (sigue) parrafos[parrafos.length - 1] += ' ' + l.s
-    else parrafos.push(l.s)
-    ant = l
+// Direccion de un destino de la guia: otra de sus paginas o un video de esta web; las webs de fuera, null
+function caminoDestino(idioma: Idioma, g: Guia, d: Destino) {
+  if (d.p) {
+    const r = g.rutas.find((x) => x.p === d.p && x.v === (d.v ?? 0)) ?? g.rutas.find((x) => x.p === d.p)
+    return r ? caminoGuia(idioma, r.s) : null
   }
-  return parrafos
+  if (!d.url?.startsWith(`${DOMINIO}/`)) return null
+  const camino = new URL(d.url).pathname.replace(/\/?$/, '/')
+  // /apps/ abre su primera app
+  return camino === caminoVideo(idioma, APPS) ? caminoVideo(idioma, APPS, 0) : camino
+}
+
+const enlacesDe = (lista: { a: string | null; t: string }[]) => lista.filter((e): e is EnlaceTexto => e.a !== null)
+
+// Los del menu de la pagina; en la portada, los capitulos
+function enlacesMenu(idioma: Idioma, g: Guia, pg: Pagina) {
+  if (pg.menu === null) return enlacesDe(g.corto.flatMap((t, i) => (t === '' ? [] : [{ a: caminoDestino(idioma, g, { p: g.inicio[i] }), t }])))
+  return enlacesDe([
+    ...(pg.menu.sinTitulo ? [] : [{ a: caminoDestino(idioma, g, { p: pg.menu.tituloPag }), t: pg.menu.titulo }]),
+    ...pg.menu.items.flatMap((it) => [{ a: caminoDestino(idioma, g, it.to), t: it.t }])
+  ])
+}
+
+// Los de dentro de la pagina (indice, pagina anterior y siguiente...), con el nombre de la pagina a la que llevan
+function enlacesPagina(idioma: Idioma, g: Guia, pg: Pagina, dic: Textos) {
+  return enlacesDe(
+    pg.ln.map((l) => {
+      const destino = l.p ? g.paginas.find((x) => x.p === l.p) : undefined
+      return { a: caminoDestino(idioma, g, l), t: destino ? nombreGuia(g, destino, dic) : (l.url ?? '') }
+    })
+  )
+}
+
+// Los que estan en todas las paginas: el logo (portada), la privacidad y la misma pagina en el otro idioma
+const IDIOMA_EN_TEXTO = { en: 'English', es: 'Español' } as const
+function enlacesFijos(idioma: Idioma, dic: Textos, g: Guia, enElOtro: string): EnlaceTexto[] {
+  const privacidad = g.rutas.find((r) => r.s === TABLA.alias[idioma][idioma === 'es' ? 'privacidad' : 'privacy'])
+  if (!privacidad) throw new Error(`ap3c-prerender: no existe la pagina de la privacidad en ${idioma}`)
+  const suya = g.paginas.find((x) => x.p === privacidad.p) as Pagina
+  return [
+    { a: `/${idioma}/`, t: dic.meta.title },
+    { a: caminoGuia(idioma, privacidad.s), t: nombreGuia(g, suya, dic) },
+    { a: enElOtro, t: IDIOMA_EN_TEXTO[idioma === 'es' ? 'en' : 'es'] }
+  ]
 }
 
 function paginaGuia(
   plantilla: string,
   idioma: Idioma,
-  g: GuiaG,
-  otra: GuiaG,
-  ruta: RutaG
+  g: Guia,
+  otra: Guia,
+  ruta: Ruta
 ) {
   const dic = leerDiccionario(idioma)
   const alterno: Idioma = idioma === 'es' ? 'en' : 'es'
-  const pg = g.paginas.find((x) => x.p === ruta.p) as PaginaG
+  const pg = g.paginas.find((x) => x.p === ruta.p) as Pagina
   // Las variantes (la misma pagina con otro boton del menu en amarillo) apuntan a su pagina principal
   const principal = g.rutas.find((r) => r.p === ruta.p && r.v === 0) ?? ruta
   const canonical = `${DOMINIO}${caminoGuia(idioma, principal.s)}`
-  const nombre = nombreGuia(g, pg, ruta.v, dic.hero.title)
-  // Portada y contraportada no tienen nombre propio: el titulo de la web (sin «App Place Catalog | App Place Catalog»)
-  const titulo = ruta.s === '' || nombre === dic.hero.title ? dic.meta.title : `${nombre} | ${dic.hero.title}`
-  const parrafos = parrafosGuia(pg)
-  const resumen = parrafos.join(' ').replace(/\s+/g, ' ').trim()
-  const descripcion = resumen.length > 160 ? resumen.slice(0, 157).replace(/\s+\S*$/, '') + '...' : resumen || dic.meta.description
+  const nombre = nombreGuia(g, pg, dic)
+  const titulo = tituloDe(nombre, dic)
+  const descripcion = descripcionGuia(pg, dic)
 
   let html = plantilla
   html = html.replace(/<html lang="[^"]*"/i, `<html lang="${idioma}"`)
@@ -195,30 +206,26 @@ function paginaGuia(
   html = ponerMeta(html, 'property', 'og:image:alt', titulo)
   html = html.replace(/<link\s+rel="canonical"[\s\S]*?\/?>/i, `<link rel="canonical" href="${canonical}" />`)
 
-  const suEn = idioma === 'en' ? principal.s : equivalenteGuia(principal.s, g, otra)
-  const suOtro = equivalenteGuia(principal.s, g, otra)
-  const alternas = [
-    `<link rel="alternate" hreflang="${idioma}" href="${canonical}" />`,
-    `<link rel="alternate" hreflang="${alterno}" href="${DOMINIO}${caminoGuia(alterno, suOtro)}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${DOMINIO}${caminoGuia('en', suEn)}" />`
-  ].join('\n    ')
-  html = html.replace(/<\/head>/i, `  ${alternas}\n  </head>`)
+  // hreflang: solo si las dos paginas son pareja en los dos sentidos. Un apartado puede ocupar una pagina mas en un
+  // idioma que en el otro: a la que sobra no se le pone, porque la otra ya es la pareja de la anterior
+  const pareja = equivalente(principal.s, g, otra).s
+  const caminoPareja = caminoGuia(alterno, pareja)
+  if (equivalente(pareja, otra, g).s === principal.s) {
+    const alternas = [
+      `<link rel="alternate" hreflang="${idioma}" href="${canonical}" />`,
+      `<link rel="alternate" hreflang="${alterno}" href="${DOMINIO}${caminoPareja}" />`,
+      `<link rel="alternate" hreflang="x-default" href="${idioma === 'en' ? canonical : `${DOMINIO}${caminoPareja}`}" />`
+    ].join('\n    ')
+    html = html.replace(/<\/head>/i, `  ${alternas}\n  </head>`)
+  }
 
-  // Contenido para el buscador: titulo, texto y el menu de la pagina con sus enlaces
-  const enlaces = (pg.menu?.items ?? [])
-    .filter((it) => it.to.p)
-    .map((it) => {
-      const r = g.rutas.find((x) => x.p === it.to.p && x.v === (it.to.v ?? 0)) ?? g.rutas.find((x) => x.p === it.to.p)
-      return r ? `<li><a href="${caminoGuia(idioma, r.s)}">${sinEtiquetas(it.t)}</a></li>` : ''
-    })
-    .join('')
-  const cuerpo =
-    // fuera de la vista (como sr-only): lo leen el buscador y los lectores de pantalla, sin destello al cargar
-    `<main style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"><h1>${sinEtiquetas(nombre)}</h1>` +
-    parrafos.map((t) => `<p>${sinEtiquetas(t)}</p>`).join('') +
-    (enlaces ? `<nav><ul>${enlaces}</ul></nav>` : '') +
-    `</main>`
-  return html.replace(/<div id="root"><\/div>/i, `<div id="root">${cuerpo}</div>`)
+  const escrita = descripcionEscrita(pg, dic)
+  return conContenido(
+    html,
+    nombre,
+    [...parrafosGuia(pg), ...(escrita ? [escrita] : [])].map(parrafo),
+    [...enlacesMenu(idioma, g, pg), ...enlacesPagina(idioma, g, pg, dic), ...enlacesFijos(idioma, dic, g, caminoPareja)]
+  )
 }
 
 // 24-12-2026 TAREA 0008 (webs): las direcciones de la guia en los dos idiomas, dentro del programa (import de
@@ -306,18 +313,15 @@ function prerenderizar(): Plugin {
         }
       }
 
-      // La raiz apunta a la portada de la guia en ingles para no duplicar contenido
+      // La raiz es la portada en ingles, con la direccion oficial de esta para no duplicar contenido
+      writeFileSync(raiz, paginaGuia(plantilla, 'en', guias.en, guias.es, guias.en.rutas[0]), 'utf8')
+
+      // Red de seguridad: cualquier direccion inventada carga la web igualmente. Va sin contenido: no es una pagina de verdad
       writeFileSync(
-        raiz,
-        plantilla.replace(
-          /<link\s+rel="canonical"[\s\S]*?\/?>/i,
-          `<link rel="canonical" href="${DOMINIO}/en/" />`
-        ),
+        join(salida, '404.html'),
+        plantilla.replace(/<link\s+rel="canonical"[\s\S]*?\/?>/i, `<link rel="canonical" href="${DOMINIO}/en/" />`),
         'utf8'
       )
-
-      // Red de seguridad: cualquier direccion inventada carga la web igualmente
-      copyFileSync(raiz, join(salida, '404.html'))
       writeFileSync(join(salida, 'sitemap.xml'), sitemapDe(), 'utf8')
 
       console.log(`ap3c-prerender: ${generadas} paginas de videos, ${deGuia} de la guia, 404.html y sitemap.xml`)

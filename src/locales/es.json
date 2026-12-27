@@ -1,7 +1,9 @@
 {
   "meta": {
     "title": "App Place Catalog - Instala una. Disfruta todas",
-    "description": "App Place Catalog reúne varias aplicaciones dentro de una sola app para Android. Proyecto en desarrollo."
+    "description": "App Place Catalog reúne varias aplicaciones dentro de una sola app para Android. Proyecto en desarrollo.",
+    "pagina": "página {k} de {n}",
+    "video": "Video-tutorial"
   },
   "hero": {
     "eyebrow": "ap3c.app",
@@ -59,6 +61,24 @@
     "pdf": "GUÍA APP PLACE [PDF]",
     "portada": "PORTADA",
     "telegram": "CONTÁCTANOS VÍA TELEGRAM",
-    "cargando": "Cargando web"
+    "cargando": "Cargando web",
+    "gracias": "¡GRACIAS!"
+  },
+  "descripciones": {
+    "requirements": "Vídeo con los requisitos para usar App Place Catalog: un móvil Android con pantalla de 1080 x 2295 píxeles como mínimo y la memoria recomendada.",
+    "start": "Vídeo para empezar en App Place Catalog: elegir el idioma, aceptar los términos, crear tu nickname, poner una foto de perfil y cerrar sesión.",
+    "love-and-friends": "Video-tutorial de Love & Friends, la app de App Place Catalog para conocer gente, solo para mayores de 18 años. El vídeo está en construcción.",
+    "languages": "Vídeo que enseña a usar Languages, la app de App Place Catalog para aprender idiomas: elegir el idioma, el vocabulario y hacer los ejercicios.",
+    "change-language": "Vídeo que enseña a cambiar el idioma de App Place Catalog entre español e inglés con un solo botón del menú principal.",
+    "upload-an-image": "Vídeo con las dos formas de subir imágenes a App Place Catalog, con la cámara o desde el dispositivo, y cómo verlas y borrarlas después.",
+    "change-profile-picture": "Vídeo que enseña a cambiar tu foto de perfil en App Place Catalog: elegir una imagen, recortarla y confirmarla, o quedarte sin imagen.",
+    "change-nickname": "Vídeo que enseña a cambiar tu nickname en App Place Catalog: dónde se cambia, qué caracteres admite y cómo se aprueba.",
+    "location": "Vídeo que enseña a consultar tu ubicación en App Place Catalog: dónde estás, la información técnica del GPS y los satélites detectados.",
+    "sign-out": "Vídeo que enseña a cerrar sesión en App Place Catalog en tres pasos: Ajustes, Usuario y Cerrar sesión.",
+    "warnings": "Video-tutorial de Warnings, la pantalla de App Place Catalog que enseña cuántos avisos por incumplir las normas tienes. Vídeo en construcción.",
+    "contact": "Vídeo que enseña a contactar con App Place por Telegram desde los ajustes de la app: nuestro usuario, el enlace y cómo enviar una consulta.",
+    "delete-account": "Vídeo que enseña a eliminar tu cuenta de App Place Catalog para siempre, paso a paso, y cómo pedirlo por Telegram si no tienes la app.",
+    "18-1": "Red comercial de App Place Catalog: buscamos personas que nos ayuden con las pruebas de Google Play y, después, comerciales que cobren comisiones.",
+    "18-2": "Plan de comisiones de App Place Catalog: recomiendas la app y ganas el 15 % de lo que paguen tus clientes durante sus 12 primeros meses, cada semana."
   }
 }
