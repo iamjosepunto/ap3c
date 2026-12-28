@@ -73,9 +73,98 @@
         text-wrap: balance;
       }
       #gira svg {
-        width: auto;
+        width: 38vh;
         height: 38vh;
-        animation: gira 3s ease-in-out infinite;
+        overflow: visible;
+      }
+      #gira svg * {
+        transform-origin: 50px 50px;
+      }
+      #gira .gira-movil {
+        animation: gira-movil 4.6s ease-in-out infinite;
+      }
+      @keyframes gira-movil {
+        0%, 14% {
+          transform: rotate(-90deg);
+        }
+        19% {
+          transform: rotate(-97deg);
+        }
+        42% {
+          transform: rotate(7deg);
+        }
+        48% {
+          transform: rotate(-3deg);
+        }
+        53%, 86% {
+          transform: rotate(0);
+        }
+        100% {
+          transform: rotate(-90deg);
+        }
+      }
+      #gira .gira-arco {
+        stroke-dasharray: 100 130;
+        animation: gira-arco 4.6s ease-in-out infinite;
+      }
+      @keyframes gira-arco {
+        0%, 16% {
+          stroke-dashoffset: 100;
+        }
+        44%, 86% {
+          stroke-dashoffset: 0;
+        }
+        100% {
+          stroke-dashoffset: 100;
+        }
+      }
+      #gira .gira-punta {
+        transform: rotate(35deg);
+        animation: gira-punta 4.6s ease-in-out infinite;
+      }
+      @keyframes gira-punta {
+        0%, 16% {
+          transform: rotate(-180deg);
+        }
+        44%, 86% {
+          transform: rotate(35deg);
+        }
+        100% {
+          transform: rotate(-180deg);
+        }
+      }
+      #gira .gira-visto {
+        animation: gira-visto 4.6s ease-out infinite;
+      }
+      @keyframes gira-visto {
+        0%, 48% {
+          opacity: 0;
+          transform: scale(.2);
+        }
+        56% {
+          opacity: 1;
+          transform: scale(1.18);
+        }
+        61%, 88% {
+          opacity: 1;
+          transform: none;
+        }
+        95%, 100% {
+          opacity: 0;
+          transform: scale(.6);
+        }
+      }
+      #gira .gira-raya {
+        stroke-dasharray: 100;
+        animation: gira-raya 4.6s ease-out infinite;
+      }
+      @keyframes gira-raya {
+        0%, 56% {
+          stroke-dashoffset: 100;
+        }
+        66%, 100% {
+          stroke-dashoffset: 0;
+        }
       }
       #gira [lang='en'],
       html[lang^='en'] #gira [lang='es'] {
@@ -84,20 +173,9 @@
       html[lang^='en'] #gira [lang='en'] {
         display: block;
       }
-      @keyframes gira {
-        0%,
-        20%,
-        100% {
-          transform: rotate(-90deg);
-        }
-        55%,
-        85% {
-          transform: rotate(0);
-        }
-      }
       @media (prefers-reduced-motion: reduce) {
-        #gira svg {
-          animation: none;
+        #gira svg * {
+          animation: none !important;
         }
       }
     </style>
@@ -106,9 +184,42 @@
     <div id="root"></div>
     <div id="gira" data-nosnippet>
       <svg viewBox="0 0 100 100" aria-hidden="true">
-        <rect x="27" y="6" width="46" height="88" rx="9" fill="none" stroke="#0b57c2" stroke-width="6" />
-        <circle cx="50" cy="17" r="3.4" fill="#0b57c2" />
-        <path d="M42 85h16" stroke="#0b57c2" stroke-width="4" stroke-linecap="round" />
+        <defs>
+          <linearGradient id="gira-color" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#719edc"/>
+            <stop offset=".45" stop-color="#0b57c2"/>
+            <stop offset="1" stop-color="#073678"/>
+          </linearGradient>
+          <clipPath id="gira-pantalla">
+            <rect x="31" y="10" width="38" height="80" rx="5.5"/>
+          </clipPath>
+        </defs>
+        <circle cx="50" cy="50" r="55" fill="none" stroke="#0b57c2" stroke-opacity=".16" stroke-width="5"/>
+        <path class="gira-arco" pathLength="100" d="M-5.0 50.0A55 55 0 1 1 95.1 81.5" fill="none" stroke="#0b57c2" stroke-width="5" stroke-linecap="round"/>
+        <g class="gira-punta">
+          <path d="M97 49h16l-8 11z" fill="#0b57c2" stroke="#0b57c2" stroke-width="2.5" stroke-linejoin="round"/>
+        </g>
+        <g class="gira-movil">
+          <rect x="71.5" y="25" width="3.6" height="9" rx="1.6" fill="#073678"/>
+          <rect x="71.5" y="38" width="3.6" height="15" rx="1.6" fill="#073678"/>
+          <rect x="27" y="6" width="46" height="88" rx="9.5" fill="url(#gira-color)"/>
+          <rect x="27.8" y="6.8" width="44.4" height="86.4" rx="8.8" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width=".9"/>
+          <rect x="29.4" y="8.4" width="41.2" height="83.2" rx="7" fill="#05182a"/>
+          <g clip-path="url(#gira-pantalla)">
+            <rect x="31" y="10" width="38" height="80" fill="#fff"/>
+            <rect x="31" y="10" width="38" height="12" fill="#0b57c2"/>
+            <g fill="#0d3f6e" opacity=".35">
+              <rect x="35" y="74" width="30" height="3.4" rx="1.7"/>
+              <rect x="35" y="80.5" width="22" height="3.4" rx="1.7"/>
+            </g>
+          </g>
+          <circle cx="50" cy="15" r="2.2" fill="#05070b"/>
+          <circle cx="49.3" cy="14.3" r=".7" fill="#7fa6d8"/>
+        </g>
+        <g class="gira-visto">
+          <circle cx="50" cy="48" r="15" fill="#1b7f3b"/>
+          <path class="gira-raya" pathLength="100" d="M42.5 48.500l5.5 5.5 10-11" fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
       </svg>
       <p lang="es">Esta web no está diseñada para este formato, pon la pantalla en vertical para poder ver bien la web.</p>
       <p lang="en">This website is not designed for this format. Please turn your screen upright to view it properly.</p>
