@@ -31,7 +31,7 @@ export default function LanguageSwitcher({ caminoEn }: { caminoEn: (idioma: Supp
 
   return (
     <nav aria-label={t('language.label')} className="flex items-start gap-1 pc:flex-wrap pc:gap-3">
-      {[...SUPPORTED_LANGUAGES].reverse().map((code) => {
+      {SUPPORTED_LANGUAGES.map((code) => {
         const active = current === code
         return (
           <a

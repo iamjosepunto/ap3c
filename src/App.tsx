@@ -849,7 +849,7 @@ export default function App() {
       {...(rutaPrivacidad
         ? enlaceA(caminoPrivacidad, () => irAPagina(rutaPrivacidad.p, rutaPrivacidad.v))
         : { href: caminoPrivacidad })}
-      className={['whitespace-nowrap text-crema/80 underline underline-offset-2 transition-colors hover:text-crema', clase].join(' ')}
+      className={['whitespace-nowrap text-crema underline underline-offset-2 transition-colors hover:text-crema', clase].join(' ')}
     >
       {t('footer.privacy')}
     </a>
@@ -905,8 +905,8 @@ export default function App() {
   }, [language, vista, guia, slugPendiente, nombreCompleto, descripcion, textos])
 
   // En el ordenador, el logo (128px) y el eslogan van centrados sobre los botones, que empiezan 12px dentro del menu y
-  // acaban 4 antes que el. Con un menu muy estrecho no pasan de su borde derecho, que es donde empieza la pagina
-  const centroMenu = Math.min(borde.izq + SANGRIA_CABECERA + (borde.ancho - SANGRIA_CABECERA - 4) / 2, borde.izq + borde.ancho - 79)
+  // llegan hasta la pagina, pegados a ella. Con un menu muy estrecho no pasan de su borde derecho, que es donde empieza la pagina
+  const centroMenu = Math.min(borde.izq + SANGRIA_CABECERA + (borde.ancho - SANGRIA_CABECERA) / 2, borde.izq + borde.ancho - 98)
 
   return (
     // --col es el ancho del logo y de los botones en el movil: lo que la pagina (entre las dos franjas de 58px; la mas ancha mide 1 x 2,13)
@@ -918,7 +918,6 @@ export default function App() {
       {enVideo && <p className="sr-only">{descripcion}</p>}
 
       <div aria-hidden="true" className="field pointer-events-none absolute inset-0" />
-      <div aria-hidden="true" className="halo pointer-events-none absolute inset-0" />
 
 
       <nav
@@ -936,7 +935,7 @@ export default function App() {
           } as CSSProperties
         }
         className={[
-          'web-menu absolute bottom-[58px] left-0 top-[calc(var(--col)+2px)] z-10 flex w-[var(--col)] flex-col overflow-hidden tableta:top-[224px] tableta:w-[220px] pc:bottom-[75px] pc:top-[175px] pc:w-fit pc:max-w-[300px] pc:pl-3 pc:pr-1 tumbada:top-[250px] tumbada:bottom-[8px] tumbada:w-[200px] tumbada:px-0',
+          'web-menu absolute bottom-[58px] left-0 top-[calc(var(--col)+2px)] z-10 flex w-[var(--col)] flex-col overflow-hidden tableta:top-[224px] tableta:w-[220px] pc:bottom-[75px] pc:top-[178px] pc:w-fit pc:max-w-[300px] pc:pl-3 pc:pr-0 tumbada:top-[250px] tumbada:bottom-[8px] tumbada:w-[200px] tumbada:px-0',
           pantallaCompleta ? 'hidden' : ''
         ].join(' ')}
       >
@@ -1264,7 +1263,7 @@ export default function App() {
           // En movil, lo mas grande que cabe y centrado en el hueco entre el logo (70px),
           // las banderas (95px por la derecha) y la pagina (58px por abajo). El relleno compensa el espacio que deja la ultima letra
           'web-eslogan absolute left-[var(--col)] right-[95px] top-[29px] z-10 -translate-y-1/2 whitespace-pre-line pl-[0.2em] text-center font-mono text-[clamp(0.825rem,calc((100vw-107px-var(--col))/11.2),24px)] uppercase leading-[1.15] tracking-[0.2em] text-crema',
-          'pc:left-0 pc:right-auto pc:top-[134px] pc:translate-y-0 pc:pl-0 pc:text-[15px] pc:leading-[1.27] pc:tracking-[0.12em] tumbada:top-[203px] tumbada:w-[200px] tumbada:text-[17.5px] tumbada:leading-[1.25] tumbada:tracking-[0.2em]',
+          'pc:left-0 pc:right-auto pc:top-[130px] pc:translate-y-0 pc:pl-0 pc:text-[19px] pc:leading-[1.2] pc:tracking-[0.12em] tumbada:top-[203px] tumbada:w-[200px] tumbada:text-[17.5px] tumbada:leading-[1.25] tumbada:tracking-[0.2em]',
           intro === 'fuera' ? 'opacity-100' : 'opacity-0'
         ].join(' ')}
       >
@@ -1338,22 +1337,22 @@ export default function App() {
                 left: borde.der + SEPARACION,
                 // El sitio que queda hasta el borde: si no cabe en una linea, parte en dos
                 maxWidth: `calc(100vw - ${borde.der + SEPARACION + 4}px)`,
-                // En el ordenador, a 21px o lo justo para que «Todos los derechos» quepa en una linea
+                // En el ordenador, a 17px o lo justo para que «Todos los derechos» quepa en una linea
                 ...(borde.ordenador
-                  ? { fontSize: `min(1.3125rem, calc((100vw - ${borde.der + SEPARACION + 4}px) / 14.8))`, lineHeight: 1.25, letterSpacing: '0.02em' }
+                  ? { fontSize: `min(1.0625rem, calc((100vw - ${borde.der + SEPARACION + 4}px) / 14.8))`, lineHeight: 1.25, letterSpacing: '0.02em' }
                   : { fontSize: `min(0.75rem, calc((100vw - ${borde.der + SEPARACION + 4}px) / 11.6))` })
               }
             : undefined
         }
-        className="web-pie absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center font-mono text-[14px] leading-[1.25] tracking-[0.03em] text-muted/70 pc:bottom-2 pc:right-auto pc:items-start pc:gap-y-0.5 pc:text-left pc:text-xs pc:leading-4 pc:tracking-[0.1em]"
+        className="web-pie absolute bottom-1 left-0 right-0 z-20 flex flex-col items-center font-mono text-[14px] leading-[1.25] tracking-[0.03em] text-crema pc:bottom-2 pc:right-auto pc:items-start pc:gap-y-0.5 pc:text-left pc:text-xs pc:leading-4 pc:tracking-[0.1em]"
       >
-        <span className="flex items-center gap-1.5 whitespace-nowrap pc:flex-wrap pc:gap-y-0">
+        <span className="flex items-center gap-1.5 font-bold text-crema whitespace-nowrap pc:flex-wrap pc:gap-y-0">
           By
           <a
             href="https://iamjosepunto.dev"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-crema/80 transition-colors hover:text-crema"
+            className="underline decoration-accent decoration-2 underline-offset-3 transition-colors hover:text-accent"
           >
             IamJosePunto.dev
           </a>
