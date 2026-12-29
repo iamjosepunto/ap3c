@@ -51,7 +51,7 @@ export function nombreGuia(g: Guia, pg: Pagina, textos: Textos) {
 export const nombreVideo = (nombre: string, textos: Textos) => `${textos.meta.video}: ${nombre}`
 
 // Letras que caben en un titulo de Google sin que lo corte
-const TITULO_MAXIMO = 65
+const TITULO_MAXIMO = 60
 
 // La portada no tiene nombre propio: lleva el titulo de la web. Las demas, su nombre y el de la app
 // 29-12-2026 TAREA 0015: si asi pasa de TITULO_MAXIMO, solo su nombre, para que se lea entero
