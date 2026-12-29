@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { descripcionEscrita, descripcionGuia, equivalente, nombreGuia, nombreVideo, parrafosGuia, tituloDe } from './src/fichas.ts'
 import type { Textos } from './src/fichas.ts'
 import type { Destino, Guia, Pagina, Ruta } from './src/guia/tipos.ts'
+import { sitemapConFechas } from './sitemap-fechas.ts'
 
 const DOMINIO = 'https://ap3c.app'
 const IDIOMAS = ['en', 'es'] as const
@@ -246,23 +247,24 @@ function rutasGuia(): Plugin {
   }
 }
 
-function sitemapDe() {
-  const guiaUrls = IDIOMAS.flatMap((idioma) =>
+// Cada pagina, con la fecha del ultimo dia que cambio su contenido (sitemap-fechas.ts). En las de la guia cuenta su
+// texto y no su imagen: la imagen lleva el total de paginas, y anadir una pondria la fecha de hoy en todas
+function sitemapDe(salida: string) {
+  const guia = IDIOMAS.flatMap((idioma) =>
     leerGuia(idioma)
       .rutas.filter((r) => r.v === 0)
-      .map((r) => `  <url><loc>${DOMINIO}${caminoGuia(idioma, r.s)}</loc></url>`)
+      .map((r) => caminoGuia(idioma, r.s))
   )
-  const urls = IDIOMAS.flatMap((idioma) => [
+  const videos = IDIOMAS.flatMap((idioma) => [
     // /apps/ abre su primera app: esa direccion ya va en la lista de las apps
-    ...SLUGS[idioma].flatMap((_, indice) =>
-      indice === APPS ? [] : [`  <url><loc>${DOMINIO}${caminoVideo(idioma, indice)}</loc></url>`]
-    ),
-    ...SLUGS_APPS[idioma].map(
-      (_, sub) => `  <url><loc>${DOMINIO}${caminoVideo(idioma, APPS, sub)}</loc></url>`
-    )
+    ...SLUGS[idioma].flatMap((_, indice) => (indice === APPS ? [] : [caminoVideo(idioma, indice)])),
+    ...SLUGS_APPS[idioma].map((_, sub) => caminoVideo(idioma, APPS, sub))
   ])
-  urls.unshift(...guiaUrls)
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+  const paginas = [...guia, ...videos].map((camino) => ({
+    url: `${DOMINIO}${camino}`,
+    html: readFileSync(join(salida, camino, 'index.html'), 'utf8')
+  }))
+  return sitemapConFechas(RAIZ, salida, paginas)
 }
 
 // Genera una carpeta por video y idioma, cada una con su index.html propio.
@@ -326,7 +328,7 @@ function prerenderizar(): Plugin {
         plantilla.replace(/<link\s+rel="canonical"[\s\S]*?\/?>/i, `<link rel="canonical" href="${DOMINIO}/en/" />`),
         'utf8'
       )
-      writeFileSync(join(salida, 'sitemap.xml'), sitemapDe(), 'utf8')
+      writeFileSync(join(salida, 'sitemap.xml'), sitemapDe(salida), 'utf8')
 
       console.log(`ap3c-prerender: ${generadas} paginas de videos, ${deGuia} de la guia, 404.html y sitemap.xml`)
     }
