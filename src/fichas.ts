@@ -54,22 +54,8 @@ export const nombreVideo = (nombre: string, textos: Textos) => `${textos.meta.vi
 export const tituloDe = (nombre: string, textos: Textos) =>
   nombre === textos.hero.title ? textos.meta.title : `${nombre} | ${textos.hero.title}`
 
-// Texto de la pagina en orden de lectura: lineas de la misma letra y color seguidas = un parrafo
-export function parrafosGuia(pg: Pagina) {
-  const lineas = pg.el
-    .flatMap((e) => ((e.k === 't' || e.k === 'b') && e.s && e.s.trim().length > 1 ? [e] : []))
-    .map((e) => ({ y: e.y, x: e.x, e: e.e, c: e.c.join(','), s: e.s.replace(/\s+/g, ' ').trim() }))
-    .sort((a, b) => a.y - b.y || a.x - b.x)
-  const parrafos: string[] = []
-  let ant: (typeof lineas)[number] | null = null
-  for (const l of lineas) {
-    const sigue = ant !== null && ant.e === l.e && ant.c === l.c && l.y - ant.y <= 20 * l.e
-    if (sigue) parrafos[parrafos.length - 1] += ' ' + l.s
-    else parrafos.push(l.s)
-    ant = l
-  }
-  return parrafos
-}
+// Texto de la pagina, por parrafos y en orden de lectura (28-12-2026 TAREA 0018: viene ya preparado en los datos de la guia)
+export const parrafosGuia = (pg: Pagina) => pg.tx
 
 // Las paginas con el texto dentro de imagenes tienen su descripcion escrita en los diccionarios
 export const descripcionEscrita = (pg: Pagina, textos: Textos): string | undefined =>

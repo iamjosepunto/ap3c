@@ -161,7 +161,7 @@
    Los !important ganan a las medidas que App.tsx pone para el ordenador */
 @media (min-width: 640px) and (max-width: 1199px) and (max-height: 599px) and (min-aspect-ratio: 6/5) {
   .web-raiz {
-    --caja: calc(220px + (100vw - 220px - 100dvh * 720 / 1606) / 2);
+    --caja: calc(220px + (100vw - 220px - 100dvh * var(--prop)) / 2);
     --logo: min(100px, calc(100dvh - 270px));
     --menu: min(300px, calc(var(--caja) - 8px));
   }
@@ -217,5 +217,14 @@
     width: max-content;
     scale: 0.85;
     transform-origin: 0 100%;
+  }
+}
+
+/* Los botones de la portada, en una sola linea en el movil (28-12-2026 TAREA 0018) */
+@media (max-width: 639px) {
+  .web-una-linea {
+    white-space: nowrap;
+    letter-spacing: -0.055em;
+    font-size: min(1em, var(--linea));
   }
 }

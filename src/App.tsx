@@ -57,10 +57,10 @@ const SANGRIA_CABECERA = 12
 // Ancho del logo, del eslogan y de los botones en tableta en horizontal: el tumbada:w-[200px] de los tres
 const ANCHO_TUMBADA = 200
 
-// Ancho de los botones en el movil (el --col de la pagina) y letra con la que empieza su menu: la que deja una palabra de
+// Ancho de los botones en el movil (el --col de la pagina: lo que deja libre la pagina de la guia) y letra con la que empieza su menu: la que deja una palabra de
 // nueve letras en una linea, hasta 14,5px. Si los botones no caben de alto, el menu la baja
-const anchoColumna = () => Math.min(100, Math.max(70, window.innerWidth - (window.innerHeight - 116) / 2.13))
-const escalaMovil = () => Math.floor((Math.min(14.5, (anchoColumna() - 9) / (9 * 0.58)) / 10.56) * 100) / 100
+const anchoColumna = (prop: number) => Math.max(70, window.innerWidth - (window.innerHeight - 116) * prop)
+const escalaMovil = (prop: number) => Math.floor((Math.min(14.5, (anchoColumna(prop) - 9) / (9 * 0.58)) / 10.56) * 100) / 100
 
 // Tutoriales ya grabados, por numero de tutorial. Cada uno con su archivo por
 // idioma; los que faltan usan el video de construccion. Anadir uno nuevo es
@@ -191,9 +191,14 @@ const CORTES_EN: Record<string, string> = {
 
 // Los botones del menu comparten aspecto: se saca aqui para no repetir las clases.
 // Con pocos botones no crecen: conservan el alto de una fila de doce
+// Letra con la que un texto cabe en una linea del boton, en el movil (index.css, web-una-linea): cada letra ocupa 0,546 de su tamaño
+const unaLinea = (texto: string) =>
+  ({ '--linea': `calc((var(--col) - 9px) / ${(texto.length * 0.546).toFixed(2)})` }) as CSSProperties
+
 function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
   return [
-    'flex cursor-pointer items-center rounded-sm px-[3px] py-[3px] text-left font-mono text-[length:calc(0.66rem*var(--esc,1))] uppercase leading-[1.1] tracking-[-0.02em]',
+    // Sin redondear: van justo del borde de la pantalla al borde de la pagina (28-12-2026 TAREA 0018, el administrador)
+    'flex cursor-pointer items-center px-[3px] py-[3px] text-left font-mono text-[length:calc(0.66rem*var(--esc,1))] uppercase leading-[1.1] tracking-[-0.02em]',
     creciendo ? 'flex-1' : 'flex-none min-h-[calc(100%/12)]',
     // En tableta en vertical, la letra con la que el nombre mas largo de la portada llena el boton de 220px
     'tableta:px-2 tableta:py-1 tableta:leading-tight tableta:text-[length:calc(1rem*var(--esc,1))] tableta:tracking-[0.02em]',
@@ -203,11 +208,12 @@ function claseBoton(activo: boolean, creciendo = true, ultimo = false) {
     // cierra la lista por abajo
     'border-l-[3px] border-t border-t-crema',
     // 06-12 13:51 TAREA 0036 el administrador: botones en 3D (luz arriba, sombra abajo, como los de la guia), sin cambiar tamaños
-    'shadow-[inset_0_3px_0_rgb(255_255_255/0.35),inset_0_-4px_0_rgb(0_0_0/0.28)]',
+    // 28-12-2026 TAREA 0018, el administrador: con su canto tambien a la derecha
+    'shadow-[inset_0_3px_0_rgb(255_255_255/0.35),inset_0_-4px_0_rgb(0_0_0/0.28),inset_-2px_0_0_var(--canto)]',
     ultimo ? 'border-b border-b-crema' : '',
     activo
-      ? 'border-l-accent bg-amarillo text-franja' // 06-12 TAREA 0036: como en la guia: el elegido en amarillo con letra azul marino
-      : 'border-l-transparent bg-esmeralda text-white hover:border-l-accent' // y los demas en verde esmeralda con letra blanca
+      ? '[--canto:#a87f00] border-l-accent bg-amarillo text-franja' // 06-12 TAREA 0036: como en la guia: el elegido en amarillo con letra azul marino
+      : '[--canto:#005c47] border-l-transparent bg-esmeralda text-white hover:border-l-accent' // y los demas en verde esmeralda con letra blanca
   ].join(' ')
 }
 
@@ -271,6 +277,8 @@ export default function App() {
   const [duracion, setDuracion] = useState(0)
 
   const enVideo = vista.modo === 'video'
+  // La proporcion de lo que se ve: la de las paginas de la guia (789 x 2295) o la de los videos (720 x 1606)
+  const prop = enVideo ? 720 / 1606 : 789 / 2295
   const videoActivo = vista.modo === 'video' ? vista.indice : 0
   const appActiva = vista.modo === 'video' ? vista.sub : null
 
@@ -293,7 +301,9 @@ export default function App() {
   useEffect(() => {
     if (!guia || slugPendiente === null) return
     const r = guia.rutas.find((x) => x.s === slugPendiente) ?? guia.rutas[0]
-    setVista({ modo: 'guia', p: r.p, v: r.v })
+    // 29-12-2026: con atras y adelante, el mismo menu que se veia (el de la seccion o el de sus subapartados)
+    const estado = window.history.state as { v?: number } | null
+    setVista({ modo: 'guia', p: r.p, v: r.v || (estado?.v ?? 0) })
     setSlugPendiente(null)
   }, [guia, slugPendiente])
 
@@ -305,7 +315,7 @@ export default function App() {
     idiomaAnterior.current = language
     if (vista.modo !== 'guia' || !g0) return
     const r = equivalente(slugDe(g0, vista.p, vista.v), g0, guia)
-    setVista({ modo: 'guia', p: r.p, v: r.v })
+    setVista({ modo: 'guia', p: r.p, v: r.v || vista.v })
   }, [language, guia, guias, vista])
 
   // Pagina de la guia que se ve (o desde la que se abrio el video) y la que manda en el menu
@@ -584,7 +594,7 @@ export default function App() {
   const irAPagina = (p: number, v = 0) => {
     if (pantallaCompleta) setPantallaCompleta(false)
     setVista({ modo: 'guia', p, v })
-    if (guia) window.history.pushState(null, '', rutaGuia(language, slugDe(guia, p, v)))
+    if (guia) window.history.pushState({ v }, '', rutaGuia(language, slugDe(guia, p, v)))
   }
 
   // Abrir un video-tutorial; su menu es el de la pagina desde la que se abre
@@ -706,7 +716,8 @@ export default function App() {
   const botones: Boton[] = []
   let nivel1 = false
   if (guia && paginaMenu) {
-    const m = paginaMenu.menu
+    // 29-12-2026 TAREA 0018: al entrar en una seccion, sus apartados; al pulsar el primero, sus subapartados
+    const m = (vista.modo === 'guia' && vista.v === 100 && paginaMenu.menuSeccion) || paginaMenu.menu
     if (m === null) {
       nivel1 = true
       // 19-11 23:11 el administrador: arriba del todo, PORTADA, sin numero (la numeracion sigue siendo la de la guia)
@@ -721,7 +732,7 @@ export default function App() {
           t: i === 0 ? c : `${i} ${c}`, // 04-12 TAREA 0033: como la guia: ÍNDICE sin numero y las secciones con su numero (la 1 no va en la web)
           // 23-11 el administrador: al llegar con VOLVER, en amarillo el boton del que vienes (variante 200 + capitulo)
           activo: vista.modo === 'guia' && (vista.v >= 200 ? vista.v - 200 === i : paginaMenu.cap === i),
-          enlace: enlacePagina(guia.inicio[i])
+          enlace: enlacePagina(guia.inicio[i], paginaDe(guia.inicio[i])?.menuSeccion ? 100 : 0)
         })
       )
     } else {
@@ -798,13 +809,13 @@ export default function App() {
   useLayoutEffect(() => {
     const n = menu.current
     if (!n) return
-    const clave = `${firmaMenu}|${tamVentana}|${esEscritorio}|${esTableta}|${esTumbada}`
+    const clave = `${firmaMenu}|${prop}|${tamVentana}|${esEscritorio}|${esTableta}|${esTumbada}`
     if (ajusteMenu.firma !== clave) {
       // menu nuevo o ventana nueva: se vuelve a medir con la letra normal
       // En tableta en horizontal, el menu de la portada empieza con la letra con la que su nombre mas largo cabe en una
       // linea: cada letra ocupa 0,74 de los 16,8px, y 27px son los margenes y el borde
       const largo = Math.max(t('guia.pdf').length, ...botones.map((b) => b.t.length))
-      const esc = esTumbada && nivel1 ? Math.min(1, Math.floor(((ANCHO_TUMBADA - 27) / (largo * 0.74 * 16.8)) * 100) / 100) : esEscritorio || esTableta ? 1 : escalaMovil()
+      const esc = esTumbada && nivel1 ? Math.min(1, Math.floor(((ANCHO_TUMBADA - 27) / (largo * 0.74 * 16.8)) * 100) / 100) : esEscritorio || esTableta ? 1 : escalaMovil(prop)
       setAjusteMenu({ firma: clave, esc, rel: 1, ancho: null })
       return
     }
@@ -909,9 +920,12 @@ export default function App() {
   const centroMenu = Math.min(borde.izq + SANGRIA_CABECERA + (borde.ancho - SANGRIA_CABECERA) / 2, borde.izq + borde.ancho - 98)
 
   return (
-    // --col es el ancho del logo y de los botones en el movil: lo que la pagina (entre las dos franjas de 58px; la mas ancha mide 1 x 2,13)
-    // no usa de la pantalla, entre 70 y 100px. La misma cuenta esta en anchoColumna
-    <div className="web-raiz relative min-h-dvh overflow-hidden [--col:clamp(70px,calc(100vw_-_(100dvh_-_116px)/2.13),100px)]">
+    // En el movil (28-12-2026 TAREA 0018, el administrador): --col es el ancho de los botones, todo lo que la pagina de la guia deja
+    // libre entre las dos franjas de 58px (la misma cuenta esta en anchoColumna); --logotipo, el del logo, que cabe en la franja de
+    // arriba para que los botones empiecen a la altura de la pagina; --letras, la medida con la que se calcula la letra del eslogan
+    <div
+      style={{ '--prop': prop } as CSSProperties}
+      className="web-raiz relative min-h-dvh overflow-hidden [--col:max(70px,calc(100vw_-_(100dvh_-_116px)*var(--prop)))] [--logotipo:58px] [--letras:clamp(70px,calc(100vw_-_(100dvh_-_116px)/2.13),100px)]">
 
       {/* Titulo principal de la pagina, para los buscadores y los lectores de pantalla: no se ve */}
       <h1 className="sr-only">{nombreCompleto}</h1>
@@ -935,7 +949,7 @@ export default function App() {
           } as CSSProperties
         }
         className={[
-          'web-menu absolute bottom-[58px] left-0 top-[calc(var(--col)+2px)] z-10 flex w-[var(--col)] flex-col overflow-hidden tableta:top-[224px] tableta:w-[220px] pc:bottom-[75px] pc:top-[178px] pc:w-fit pc:max-w-[300px] pc:pl-3 pc:pr-0 tumbada:top-[250px] tumbada:bottom-[8px] tumbada:w-[200px] tumbada:px-0',
+          'web-menu absolute bottom-[58px] left-[-1px] top-[58px] z-10 flex w-[calc(var(--col)+1px)] flex-col overflow-hidden tableta:top-[224px] tableta:w-[220px] pc:bottom-[75px] pc:top-[178px] pc:w-fit pc:max-w-[300px] pc:pl-3 pc:pr-0 tumbada:top-[250px] tumbada:bottom-[8px] tumbada:w-[200px] tumbada:px-0',
           pantallaCompleta ? 'hidden' : ''
         ].join(' ')}
       >
@@ -961,7 +975,11 @@ export default function App() {
                   </span>
                 </span>
               ) : (
-                <span className="min-w-0 hyphens-auto break-words">
+                // 28-12-2026 TAREA 0018, el administrador: en el movil, los de la portada, en una sola linea
+                <span
+                  className={['min-w-0 hyphens-auto break-words', nivel1 ? 'web-una-linea' : ''].join(' ')}
+                  style={nivel1 ? unaLinea(b.t) : undefined}
+                >
                   {soloNumero ? numCorto(b.t) : conGuiones(b.t)}
                 </span>
               )}
@@ -992,7 +1010,13 @@ export default function App() {
             rel="noopener noreferrer"
             className={[claseBoton(false, creciendo, true), 'text-accent'].join(' ')}
           >
-            <span className="min-w-0 hyphens-auto break-words">{t('guia.pdf')}</span>
+            {/* 28-12-2026 TAREA 0018, el administrador: en una sola linea, con las letras un poco mas juntas y, si aun asi no cabe, algo mas pequeñas */}
+            <span
+              className="web-una-linea min-w-0 hyphens-auto break-words"
+              style={unaLinea(t('guia.pdf'))}
+            >
+              {t('guia.pdf')}
+            </span>
           </a>
         )}
         {/* 20-11 09:23 el administrador: en toda la seccion de CONTACTO (13), abajo del menu, CONTACTANOS VIA TELEGRAM
@@ -1019,7 +1043,7 @@ export default function App() {
             : // en el movil, la pagina de la guia y los videos llegan de lado a lado. 24-12-2026 TAREA 0011 (webs): lo
               // que el video no llena va en el amarillo de sus bordes, no en el azul oscuro de la web
               [
-                'absolute bottom-[58px] left-[var(--col)] right-0 top-[58px] tableta:left-[220px] tableta:mx-auto tableta:aspect-[720/1606] tableta:h-[min(calc(100dvh-116px),calc((100vw-224px)*2.2306))] pc:bottom-0 pc:left-[220px] pc:right-0 pc:top-0 pc:mx-auto pc:my-0 pc:aspect-[720/1606] pc:h-dvh',
+                'absolute bottom-[58px] left-[var(--col)] right-0 top-[58px] tableta:left-[220px] tableta:mx-auto tableta:aspect-[var(--prop)] tableta:h-[min(calc(100dvh-116px),calc((100vw-224px)/var(--prop)))] pc:bottom-0 pc:left-[220px] pc:right-0 pc:top-0 pc:mx-auto pc:my-0 pc:aspect-[var(--prop)] pc:h-dvh',
                 enVideo ? 'bg-amarillo' : ''
               ].join(' ')
         }
@@ -1027,7 +1051,7 @@ export default function App() {
         {!enVideo && (
           <div ref={zonaGuia} className="h-full w-full overflow-hidden">
             {paginaVista && slugPendiente === null ? (
-              <GuiaPagina pagina={paginaVista as Pagina} enlaceDe={enlaceDestino} titulo={nombreVista} v={vista.modo === 'guia' ? vista.v : 0} />
+              <GuiaPagina pagina={paginaVista as Pagina} idioma={guia?.lang ?? language} enlaceDe={enlaceDestino} titulo={nombreVista} />
             ) : (
               <div role="status" aria-live="polite" className="flex h-full items-center justify-center gap-[18px]">
                 <span aria-hidden="true" className="size-[30px] animate-spin rounded-full border-[3px] border-line border-t-accent" />
@@ -1239,7 +1263,7 @@ export default function App() {
           width={256}
           height={256}
           className={[
-            'web-logo absolute left-0 top-0 z-10 w-[var(--col)] cursor-pointer tableta:w-[220px] pc:w-32 tumbada:w-[200px]',
+            'web-logo absolute left-0 top-0 z-10 w-[var(--logotipo)] cursor-pointer tableta:w-[220px] pc:w-32 tumbada:w-[200px]',
             intro === 'fuera' ? 'opacity-100' : 'opacity-0 pointer-events-none'
           ].join(' ')}
         />
@@ -1262,7 +1286,7 @@ export default function App() {
         className={[
           // En movil, lo mas grande que cabe y centrado en el hueco entre el logo (70px),
           // las banderas (95px por la derecha) y la pagina (58px por abajo). El relleno compensa el espacio que deja la ultima letra
-          'web-eslogan absolute left-[var(--col)] right-[95px] top-[29px] z-10 -translate-y-1/2 whitespace-pre-line pl-[0.2em] text-center font-mono text-[clamp(0.825rem,calc((100vw-107px-var(--col))/11.2),24px)] uppercase leading-[1.15] tracking-[0.2em] text-crema',
+          'web-eslogan absolute left-[var(--logotipo)] right-[95px] top-[29px] z-10 -translate-y-1/2 whitespace-pre-line pl-[0.2em] text-center font-mono text-[clamp(0.825rem,calc((100vw-107px-var(--letras))/11.2),24px)] uppercase leading-[1.15] tracking-[0.2em] text-crema',
           'pc:left-0 pc:right-auto pc:top-[130px] pc:translate-y-0 pc:pl-0 pc:text-[19px] pc:leading-[1.2] pc:tracking-[0.12em] tumbada:top-[203px] tumbada:w-[200px] tumbada:text-[17.5px] tumbada:leading-[1.25] tumbada:tracking-[0.2em]',
           intro === 'fuera' ? 'opacity-100' : 'opacity-0'
         ].join(' ')}
@@ -1294,7 +1318,7 @@ export default function App() {
               style={intro === 'saliendo' ? { transform: viaje } : undefined}
               className={[
                 // Como en tajo.page: en movil, todo el ancho; en ordenador, 480px si la ventana es alta
-                'w-full max-w-none [image-rendering:pixelated] pc:w-[min(480px,calc(100dvh-200px))]',
+                'w-full max-w-none [image-rendering:pixelated] pc:w-[min(480px,calc(100dvh-240px))]',
                 intro === 'dentro'
                   ? 'intro-logo origin-center'
                   : 'origin-top-left transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]'
@@ -1311,6 +1335,16 @@ export default function App() {
               ].join(' ')}
             >
               {t('hero.slogan')}
+            </p>
+            {/* 28-12-2026 TAREA 0018, el administrador: que se vea que es una app de Android. Igual en los dos idiomas; no viaja a la
+                cabecera: se va con el fondo */}
+            <p
+              className={[
+                'text-center font-mono text-[min(2rem,calc((100vw-48px)/11.4))] font-bold leading-tight tracking-[0.2em] text-accent pc:text-5xl',
+                intro === 'dentro' ? 'intro-slogan' : 'opacity-0 transition-opacity duration-[900ms]'
+              ].join(' ')}
+            >
+              ANDROID APP
             </p>
           </div>
         </>
