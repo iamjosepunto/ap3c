@@ -11,7 +11,7 @@ import type { SupportedLanguage } from './i18n'
 import i18next from './i18n'
 import { APPS, SLUGS, SLUGS_APPS, esIdiomaValido, leerRuta, leerRutaGuia, rutaDe, rutaGuia } from './rutas'
 import { enlaceA } from './enlace'
-import { RUTAS_GUIA } from 'virtual:rutas-guia'
+import { RUTAS_GUIA, VERSION_GUIA } from 'virtual:rutas-guia'
 import GuiaPagina from './guia/GuiaPagina'
 import { descripcionGuia, equivalente, nombreGuia, nombreVideo, tituloDe } from './fichas'
 import type { Textos } from './fichas'
@@ -286,7 +286,8 @@ export default function App() {
   useEffect(() => {
     if (guias[language]) return
     let vivo = true
-    fetch(`/guia-web/guia-${language}.json`)
+    // 29-12-2026 TAREA 0018: con su version, para que el navegador no use los de una publicacion anterior con el programa nuevo
+    fetch(`/guia-web/guia-${language}.json?v=${VERSION_GUIA[language]}`)
       .then((r) => r.json() as Promise<Guia>)
       .then((g) => {
         if (vivo) setGuias((a) => ({ ...a, [language]: g }))

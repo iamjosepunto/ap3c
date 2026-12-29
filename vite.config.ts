@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { descripcionEscrita, descripcionGuia, equivalente, nombreGuia, nombreVideo, parrafosGuia, tituloDe } from './src/fichas.ts'
@@ -230,14 +231,17 @@ function paginaGuia(
 
 // 24-12-2026 TAREA 0008 (webs): las direcciones de la guia en los dos idiomas, dentro del programa (import de
 // 'virtual:rutas-guia'), para que ES y EN sean enlaces a la misma pagina sin bajar la guia entera del otro idioma
+// 29-12-2026 TAREA 0018: y la version de los datos de cada idioma, sacada de su contenido
 const MODULO_RUTAS = 'virtual:rutas-guia'
+const versionGuia = (idioma: Idioma) =>
+  createHash('sha256').update(readFileSync(join(RAIZ, 'public', 'guia-web', `guia-${idioma}.json`))).digest('hex').slice(0, 10)
 function rutasGuia(): Plugin {
   return {
     name: 'ap3c-rutas-guia',
     resolveId: (id) => (id === MODULO_RUTAS ? `\0${MODULO_RUTAS}` : undefined),
     load: (id) =>
       id === `\0${MODULO_RUTAS}`
-        ? `export const RUTAS_GUIA = ${JSON.stringify({ en: leerGuia('en').rutas, es: leerGuia('es').rutas })}`
+        ? `export const RUTAS_GUIA = ${JSON.stringify({ en: leerGuia('en').rutas, es: leerGuia('es').rutas })}\nexport const VERSION_GUIA = ${JSON.stringify({ en: versionGuia('en'), es: versionGuia('es') })}`
         : undefined
   }
 }
