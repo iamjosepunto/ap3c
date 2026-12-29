@@ -50,9 +50,16 @@ export function nombreGuia(g: Guia, pg: Pagina, textos: Textos) {
 
 export const nombreVideo = (nombre: string, textos: Textos) => `${textos.meta.video}: ${nombre}`
 
-// La portada no tiene nombre propio: lleva el titulo de la web
-export const tituloDe = (nombre: string, textos: Textos) =>
-  nombre === textos.hero.title ? textos.meta.title : `${nombre} | ${textos.hero.title}`
+// Letras que caben en un titulo de Google sin que lo corte
+const TITULO_MAXIMO = 65
+
+// La portada no tiene nombre propio: lleva el titulo de la web. Las demas, su nombre y el de la app
+// 29-12-2026 TAREA 0015: si asi pasa de TITULO_MAXIMO, solo su nombre, para que se lea entero
+export function tituloDe(nombre: string, textos: Textos) {
+  if (nombre === textos.hero.title) return textos.meta.title
+  const completo = `${nombre} | ${textos.hero.title}`
+  return completo.length > TITULO_MAXIMO ? nombre : completo
+}
 
 // Texto de la pagina, por parrafos y en orden de lectura (28-12-2026 TAREA 0018: viene ya preparado en los datos de la guia)
 export const parrafosGuia = (pg: Pagina) => pg.tx
