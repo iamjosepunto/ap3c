@@ -69,7 +69,8 @@ export const descripcionEscrita = (pg: Pagina, textos: Textos): string | undefin
   textos.descripciones[/^\d+(-\d+)*/.exec(pg.slug)?.[0] ?? '']
 
 export function descripcionGuia(pg: Pagina, textos: Textos) {
-  const escrita = descripcionEscrita(pg, textos)
+  // Las del indice con muy poco texto llevan la suya por su direccion: indice-9, index-14...
+  const escrita = descripcionEscrita(pg, textos) ?? textos.descripciones[pg.slug]
   if (escrita) return escrita
   const resumen = parrafosGuia(pg).join(' ').replace(/\s+/g, ' ').trim()
   return resumen.length > 160 ? resumen.slice(0, 157).replace(/\s+\S*$/, '') + '...' : resumen || textos.meta.description
